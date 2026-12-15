@@ -13,6 +13,8 @@
   --color-jscolors-blue-hover: #314a61;
   --color-jscolors-cta: #1e3a4f;
   --color-jscolors-cta-hover: #14283a;
+  /* Holiday-only accent (see src/config/seasonal.js) */
+  --color-jscolors-pine: #1f4d3a;
 
   --color-navy: #8ab0c7;
   --color-pink: #e8b8c4;
@@ -32,6 +34,30 @@
     0 0 0 1px rgba(166, 118, 46, 0.28);
   --shadow-retro-card-hover: 0 14px 42px rgba(43, 38, 32, 0.12),
     0 0 0 2px rgba(166, 118, 46, 0.4);
+}
+
+/* Holiday snowfall (src/components/holiday/Snowfall.jsx); unused when the theme is off */
+@keyframes holiday-snowfall {
+  from { transform: translate3d(0, -12px, 0); }
+  to { transform: translate3d(0, 105vh, 0); }
+}
+
+@keyframes holiday-sway {
+  0%, 100% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+}
+
+.holiday-flake-fall {
+  animation-name: holiday-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.holiday-flake-sway {
+  animation-name: holiday-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 
 @layer base {

@@ -5,6 +5,8 @@ import { CustomerProofStrip } from '../components/CustomerProof'
 import { HowItWorks } from '../components/HowItWorks'
 import { PageMeta } from '../components/PageMeta'
 import { StarField } from '../components/RetroAccents'
+import { HolidayHeroBadge } from '../components/holiday/HolidayHeroBadge'
+import { isHolidayActive } from '../config/seasonal'
 import { BASE_OPTIONS } from '../data/charms'
 import { getHomeHeroPhoto } from '../data/customerProof'
 import { DEFAULT_TITLE, HOME_OG_IMAGE_PATH } from '../data/site'
@@ -237,6 +239,7 @@ export default function Home() {
           </div>
 
           <div className="relative mx-auto flex w-full max-w-xl flex-col items-center px-4 pb-5 pt-3 text-center sm:px-6 sm:pb-8 sm:pt-5 md:mx-0 md:max-w-none md:items-start md:justify-center md:px-8 md:pb-12 md:pt-10 md:text-left lg:px-12">
+            {isHolidayActive() ? <HolidayHeroBadge /> : null}
             <p className="font-display text-[1.65rem] font-bold leading-none tracking-tight text-jscolors-ink sm:text-3xl md:text-4xl">
               RetroCharm Co
             </p>

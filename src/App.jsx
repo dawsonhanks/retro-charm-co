@@ -8,6 +8,9 @@ import { PromoBanner } from './components/PromoBanner.jsx'
 import { ScrollToTop } from './components/ScrollToTop.jsx'
 import { AnalyticsBootstrap } from './components/AnalyticsBootstrap.jsx'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary.jsx'
+import { HolidayAnnouncementBar } from './components/holiday/HolidayAnnouncementBar.jsx'
+import { Snowfall } from './components/holiday/Snowfall.jsx'
+import { isHolidayActive } from './config/seasonal.js'
 import Home from './pages/Home.jsx'
 
 const Shop = lazy(() => import('./pages/Shop.jsx'))
@@ -55,6 +58,7 @@ function RouteFallback() {
 function Shell() {
   const { pathname } = useLocation()
   const showMarketBanner = pathname === '/find-us'
+  const holidayActive = isHolidayActive()
 
   return (
     <div className="flex min-h-dvh min-w-0 max-w-full flex-col overflow-x-clip bg-jscolors-cream">
@@ -64,7 +68,7 @@ function Shell() {
       >
         Skip to main content
       </a>
-      <PromoBanner />
+      {holidayActive ? <HolidayAnnouncementBar /> : <PromoBanner />}
       <Navbar />
       {showMarketBanner ? <NextMarketBanner /> : null}
       <main className="min-w-0 flex-1" id="main-content" tabIndex={-1}>
@@ -75,6 +79,7 @@ function Shell() {
         </RouteErrorBoundary>
       </main>
       <Footer />
+      {holidayActive ? <Snowfall /> : null}
     </div>
   )
 }
