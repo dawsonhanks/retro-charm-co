@@ -24,12 +24,13 @@ export const HOLIDAY_THEME = {
   // Routes where the snowfall overlay is never shown (builder + checkout flow).
   snowfallHiddenOn: ['/create', '/cart', '/order-confirmation'],
 
-  // "Last day to order" notice (Home hero + Shop header).
-  // Shown through the end of `cutoffDate`; then `afterText` until `hideAfter`;
-  // nothing after that. `{date}` is replaced with e.g. "Fri, Dec 18".
+  // Holiday shipping notice (Home hero + Shop header). No delivery promise.
+  // `beforeText` shows through the end of `cutoffDate`; then `afterText`
+  // until `hideAfter`; nothing after that. An optional `{date}` in the text
+  // is replaced with the cutoff date, e.g. "Fri, Dec 18".
   shippingCutoff: {
     cutoffDate: '2026-12-18',
-    beforeText: 'Order by {date} for Christmas delivery',
+    beforeText: 'Holiday orders ship in 3–5 business days, so order soon for Christmas',
     afterText: 'The Christmas delivery cutoff has passed — orders placed now may arrive after Dec 25.',
     hideAfter: '2026-12-25',
   },
@@ -82,7 +83,7 @@ export function holidayCta(variant = 'full') {
 }
 
 /**
- * @returns {null | { phase: 'before', text: string, daysLeft: number } | { phase: 'after', text: string }}
+ * @returns {null | { phase: 'before' | 'after', text: string }}
  */
 export function getShippingCutoffState(now = new Date()) {
   if (!isHolidayActive(now)) return null
@@ -92,10 +93,7 @@ export function getShippingCutoffState(now = new Date()) {
 
   if (now <= cutoff) {
     const label = cutoff.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    const cutoffDay = new Date(cutoff.getFullYear(), cutoff.getMonth(), cutoff.getDate())
-    const daysLeft = Math.round((cutoffDay - today) / 86_400_000)
-    return { phase: 'before', text: beforeText.replace('{date}', label), daysLeft }
+    return { phase: 'before', text: beforeText.replace('{date}', label) }
   }
   if (hideAfter && now <= endOfDay(hideAfter)) {
     return { phase: 'after', text: afterText }

@@ -32,7 +32,7 @@ const GIFTS = [
     to: '/create',
   },
   {
-    label: 'Charm watch bands',
+    label: 'Charm watches',
     price: `from ${money(WATCH_PRICE_FROM)}`,
     image: WATCHES[0]?.image,
     to: '/shop#watches',
