@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { submitEmailSignup } from '../utils/emailSignupApi'
 import { trackEmailSignupCompleted } from '../lib/analytics'
 
@@ -16,6 +16,13 @@ export function EmailSignup({
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState(null)
+  // Bot checks: a honeypot field people never see, and how long the form was on screen.
+  const [website, setWebsite] = useState('')
+  const shownAtRef = useRef(null)
+
+  useEffect(() => {
+    shownAtRef.current = Date.now()
+  }, [])
 
   const labelClass = theme === 'on-light' ? 'text-jscolors-ink/85' : 'text-jscolors-cream/90'
   const errClass = theme === 'on-light' ? 'text-red-600' : 'text-red-300'
@@ -39,7 +46,8 @@ export function EmailSignup({
 
     // Always show success after a valid submit — duplicates and backend errors should not block UX.
     // Analytics: source only — never email or name.
-    await submitEmailSignup(trimmedEmail, source)
+    const elapsedMs = shownAtRef.current === null ? null : Date.now() - shownAtRef.current
+    await submitEmailSignup(trimmedEmail, source, { website, elapsedMs })
     trackEmailSignupCompleted({ source })
     setStatus('ok')
     onSuccess?.({ name: name.trim(), email: trimmedEmail, source })
@@ -76,6 +84,23 @@ export function EmailSignup({
           disabled={isBusy}
         />
       </label>
+      {/* Honeypot: off-screen (not display:none, which some bots skip) and hidden from assistive tech. */}
+      <div
+        aria-hidden="true"
+        style={{ position: 'absolute', left: '-10000px', top: 'auto', width: 1, height: 1, overflow: 'hidden' }}
+      >
+        <label>
+          Website
+          <input
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
+        </label>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
