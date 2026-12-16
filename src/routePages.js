@@ -1,4 +1,5 @@
 import { lazyPage } from './utils/lazyPage.jsx'
+import { BEST_SELLER_BUNDLES, getBundlePath } from './data/bundles.js'
 
 export const Shop = lazyPage(() => import('./pages/Shop.jsx'))
 export const Create = lazyPage(() => import('./pages/Create.jsx'))
@@ -11,6 +12,7 @@ export const Returns = lazyPage(() => import('./pages/Returns.jsx'))
 export const Materials = lazyPage(() => import('./pages/Materials.jsx'))
 export const FaqPage = lazyPage(() => import('./pages/FaqPage.jsx'))
 export const NotFound = lazyPage(() => import('./pages/NotFound.jsx'))
+export const BundlePage = lazyPage(() => import('./pages/BundlePage.jsx'))
 
 /** Lazy pages that scripts/prerender.mjs writes to static HTML, keyed by pathname. */
 const PRERENDERED_PAGES = {
@@ -22,6 +24,7 @@ const PRERENDERED_PAGES = {
   '/returns': Returns,
   '/materials': Materials,
   '/faq': FaqPage,
+  ...Object.fromEntries(BEST_SELLER_BUNDLES.map((bundle) => [getBundlePath(bundle), BundlePage])),
 }
 
 /**

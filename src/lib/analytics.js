@@ -371,6 +371,7 @@ export function trackSizeSelected(props = {}) {
     size_links: typeof props.sizeLinks === 'number' ? props.sizeLinks : null,
     charm_capacity: typeof props.charmCapacity === 'number' ? props.charmCapacity : null,
     base_color: props.baseColor ?? null,
+    source: props.source ?? null,
   })
 }
 
@@ -394,11 +395,15 @@ export function trackCharmRemoved(props = {}) {
 
 export function trackBundleViewed(props = {}) {
   const bundleId = props.bundleId ?? 'unknown'
-  trackEventOnce(`bundle_viewed:${bundleId}`, AnalyticsEvent.BUNDLE_VIEWED, {
+  const source = props.source ?? null
+  // Once per bundle per surface: seeing the card doesn't swallow the product-page view.
+  const onceKey = source ? `bundle_viewed:${source}:${bundleId}` : `bundle_viewed:${bundleId}`
+  trackEventOnce(onceKey, AnalyticsEvent.BUNDLE_VIEWED, {
     bundle_id: bundleId,
     base_color: props.baseColor ?? null,
     charm_count: typeof props.charmCount === 'number' ? props.charmCount : null,
     cart_value: typeof props.listPrice === 'number' ? props.listPrice : null,
+    source,
   })
 }
 
@@ -409,6 +414,8 @@ export function trackBundleAdded(props = {}) {
     charm_count: typeof props.charmCount === 'number' ? props.charmCount : null,
     cart_value: typeof props.cartValue === 'number' ? props.cartValue : null,
     item_count: typeof props.itemCount === 'number' ? props.itemCount : null,
+    size_links: typeof props.sizeLinks === 'number' ? props.sizeLinks : null,
+    source: props.source ?? null,
   })
 }
 

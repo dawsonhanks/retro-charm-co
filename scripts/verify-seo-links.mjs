@@ -13,6 +13,8 @@ import {
   buildOrganizationJsonLd,
 } from '../src/data/structuredData.js'
 import { INFO_PAGES } from '../src/data/storeInfo.js'
+import { BEST_SELLER_BUNDLES, getBundleConfiguredListPrice, getBundlePath } from '../src/data/bundles.js'
+import { buildBundleProductJsonLd } from '../src/data/structuredData.js'
 import { FALLBACK_FILE, routeFile, sitemapRoutes } from './prerender.mjs'
 
 function assert(condition, message) {
@@ -147,6 +149,7 @@ corrected.push('index.html: removed hardcoded canonical/OG/Twitter tags; PageMet
 pass('index-html-share-tags')
 
 // ── Internal link audit (src + public) ─────────────────────────────────────
+const BUNDLE_ROUTES = BEST_SELLER_BUNDLES.map((bundle) => getBundlePath(bundle))
 const routePaths = new Set([
   '/',
   '/create',
@@ -160,6 +163,8 @@ const routePaths = new Set([
   '/faq',
   '/shop',
   '/404',
+  '/bundles/:id',
+  ...BUNDLE_ROUTES,
 ])
 
 const internalHrefs = new Set()
@@ -194,7 +199,8 @@ assert(unknown.length === 0, `Unknown internal paths linked: ${unknown.join(', '
 pass('internal-links-resolve', { checked: internalHrefs.size })
 
 const sitemap = read('public/sitemap.xml')
-const PUBLIC_ROUTES = ['/', '/shop', '/create', '/find-us', '/about', '/shipping', '/returns', '/materials', '/faq']
+const CORE_ROUTES = ['/', '/shop', '/create', '/find-us', '/about', '/shipping', '/returns', '/materials', '/faq']
+const PUBLIC_ROUTES = [...CORE_ROUTES, ...BUNDLE_ROUTES]
 const sitemapPaths = sitemapRoutes(sitemap)
 assert(
   JSON.stringify(sitemapPaths) === JSON.stringify(PUBLIC_ROUTES),
@@ -239,8 +245,28 @@ for (const [path, sources] of Object.entries(metaSources)) {
   titles.add(title)
 }
 for (const page of INFO_PAGES) titles.add(page.title)
-assert(titles.size === PUBLIC_ROUTES.length, `public route titles must be unique (${titles.size}/${PUBLIC_ROUTES.length})`)
+assert(titles.size === CORE_ROUTES.length, `public route titles must be unique (${titles.size}/${CORE_ROUTES.length})`)
 pass('unique-route-titles')
+
+// ── Bundle product pages ───────────────────────────────────────────────────
+const bundlePageSrc = read('src/pages/BundlePage.jsx')
+const routePagesSrc = read('src/routePages.js')
+assert(read('src/App.jsx').includes('path="bundles/:id"'), 'App routes /bundles/:id')
+assert(routePagesSrc.includes('getBundlePath(bundle), BundlePage'), 'bundle routes are in PRERENDERED_PAGES')
+assert(bundlePageSrc.includes('${bundle.name} Italian Charm Bracelet | RetroCharm Co'), 'bundle titles derive from the unique bundle name')
+assert(bundlePageSrc.includes('image={bundle.image}'), 'bundle og:image is the bundle photo')
+assert(bundlePageSrc.includes('path={path}') && bundlePageSrc.includes('getBundlePath(bundle)'), 'bundle canonical is /bundles/:id')
+for (const bundle of BEST_SELLER_BUNDLES) {
+  const ld = buildBundleProductJsonLd(bundle, { price: getBundleConfiguredListPrice(bundle) })
+  assert(ld['@type'] === 'Product' && ld.offers.price === getBundleConfiguredListPrice(bundle).toFixed(2), `${bundle.id} Product JSON-LD carries the catalog price`)
+  assert(!('availability' in ld.offers), `${bundle.id} JSON-LD has no build-time availability`)
+  assert(ld.offers.url === absoluteUrl(getBundlePath(bundle)), `${bundle.id} offer url is its page`)
+  assert(existsSync(join(root, 'public', bundle.image.replace(/^\//, ''))), `${bundle.id} photo exists`)
+}
+const liveLd = buildBundleProductJsonLd(BEST_SELLER_BUNDLES[0], { price: 1, availability: 'InStock' })
+assert(liveLd.offers.availability === 'https://schema.org/InStock', 'live availability is passed through in the browser')
+assert(!/\$\d+\.\d{2}/.test(bundlePageSrc), 'bundle page has no hard-coded prices')
+pass('bundle-pages', { routes: BUNDLE_ROUTES })
 
 console.log(
   JSON.stringify(

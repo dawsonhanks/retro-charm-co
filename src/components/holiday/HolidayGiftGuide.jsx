@@ -4,6 +4,12 @@ import { BASE_OPTIONS } from '../../data/charms'
 import { KEYCHAINS, KEYCHAIN_PRICE_FROM } from '../../data/keychains'
 import { BAG_CHARMS, BAG_CHARM_PRICE } from '../../data/bagCharms'
 import { WATCHES, WATCH_PRICE_FROM } from '../../data/watches'
+import {
+  BEST_SELLER_BUNDLES,
+  formatBundlePrice,
+  getBundleConfiguredListPrice,
+  getBundlePath,
+} from '../../data/bundles'
 
 function money(n) {
   return Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`
@@ -70,6 +76,36 @@ export function HolidayGiftGuide() {
                   <span className="font-display text-base font-semibold leading-snug text-jscolors-ink sm:text-lg">{g.label}</span>
                   <span className="mt-0.5 text-sm font-semibold text-jscolors-blue">{g.price}</span>
                   <span className="mt-auto pt-2 text-xs font-semibold text-jscolors-gold-warm group-hover:underline">Shop →</span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <h3 className="mt-10 font-display text-2xl font-bold text-jscolors-ink">Ready to gift</h3>
+        <p className="mx-auto mt-1 max-w-xl text-sm text-jscolors-ink/70">
+          Our best-selling bracelets, already designed. Pick a size and it&apos;s done.
+        </p>
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {BEST_SELLER_BUNDLES.map((bundle) => (
+            <li key={bundle.id}>
+              <Link
+                to={getBundlePath(bundle)}
+                className="retro-card retro-card-hover group flex h-full flex-col overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold"
+              >
+                <img
+                  src={bundle.image}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                <div className="flex flex-1 flex-col border-t border-jscolors-gold/25 px-3 py-3 sm:px-4">
+                  <span className="font-display text-base font-semibold leading-snug text-jscolors-ink sm:text-lg">{bundle.name}</span>
+                  <span className="mt-0.5 text-sm font-semibold text-jscolors-blue">
+                    {formatBundlePrice(getBundleConfiguredListPrice(bundle))}
+                  </span>
+                  <span className="mt-auto pt-2 text-xs font-semibold text-jscolors-gold-warm group-hover:underline">View bracelet →</span>
                 </div>
               </Link>
             </li>

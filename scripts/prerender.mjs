@@ -10,10 +10,11 @@
  * Output:
  *   dist/index.html          prerendered "/"
  *   dist/<route>.html        prerendered routes, served via vercel.json rewrites
+ *                            (nested routes nest: /bundles/two-tone -> dist/bundles/two-tone.html)
  *   dist/spa-fallback.html   the empty client shell for every other path
  */
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 process.env.NODE_ENV ??= 'production'
@@ -45,6 +46,12 @@ const PAGE_SOURCES = {
   '/returns': 'src/pages/Returns.jsx',
   '/materials': 'src/pages/Materials.jsx',
   '/faq': 'src/pages/FaqPage.jsx',
+}
+
+/** @param {string} route */
+function pageSourceFor(route) {
+  if (route.startsWith('/bundles/')) return 'src/pages/BundlePage.jsx'
+  return PAGE_SOURCES[route]
 }
 
 const HOISTABLE = /^(?:<link\b[^>]*>|<meta\b[^>]*>|<title\b[^>]*>[\s\S]*?<\/title>)/
@@ -134,7 +141,7 @@ async function main() {
       headTags.push(tag.replace(/^<(\w+)/, '<$1 data-prerender'))
     }
 
-    const pageSource = PAGE_SOURCES[route]
+    const pageSource = pageSourceFor(route)
     if (!pageSource) fail(`no page source mapped for ${route} in PAGE_SOURCES`)
     const preloads = chunkFiles(manifest, pageSource)
       .filter((f) => !template.includes(`/${f}"`))
@@ -160,6 +167,7 @@ async function main() {
     if (!/<h1\b/.test(body)) fail(`${route}: no <h1> in rendered body`)
     if (textContent(body).length < 500) fail(`${route}: rendered body text looks empty`)
 
+    mkdirSync(dirname(join(dist, file)), { recursive: true })
     writeFileSync(join(dist, file), html)
     console.log(`[prerender] ${route} -> dist/${file}`)
   }

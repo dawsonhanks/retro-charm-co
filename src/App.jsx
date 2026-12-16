@@ -26,6 +26,7 @@ import {
   Materials,
   FaqPage,
   NotFound,
+  BundlePage,
 } from './routePages.js'
 
 function RouteFallback() {
@@ -108,6 +109,7 @@ export default function App() {
           <Route path="returns" element={<Returns />} />
           <Route path="materials" element={<Materials />} />
           <Route path="faq" element={<FaqPage />} />
+          <Route path="bundles/:id" element={<BundlePage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

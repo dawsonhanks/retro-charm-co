@@ -15,6 +15,10 @@
     { "source": "/returns", "destination": "/returns.html" },
     { "source": "/materials", "destination": "/materials.html" },
     { "source": "/faq", "destination": "/faq.html" },
+    { "source": "/bundles/silver-best-sellers", "destination": "/bundles/silver-best-sellers.html" },
+    { "source": "/bundles/cherry-cola", "destination": "/bundles/cherry-cola.html" },
+    { "source": "/bundles/gold-best-sellers", "destination": "/bundles/gold-best-sellers.html" },
+    { "source": "/bundles/two-tone", "destination": "/bundles/two-tone.html" },
     {
       "source": "/((?!api/|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/spa-fallback.html"

@@ -123,6 +123,31 @@ export const BEST_SELLER_BUNDLES = [
 ]
 
 /**
+ * @param {string | undefined} id
+ * @returns {BundleDefinition | null}
+ */
+export function getBundleById(id) {
+  return BEST_SELLER_BUNDLES.find((bundle) => bundle.id === id) ?? null
+}
+
+/** Canonical path of a bundle's product page. */
+export function getBundlePath(bundleOrId) {
+  const id = typeof bundleOrId === 'string' ? bundleOrId : bundleOrId.id
+  return `/bundles/${id}`
+}
+
+/**
+ * The bundle at a customer-chosen size. Extra slots become free plain filler
+ * links (same as the builder), so the size never changes the price.
+ * @param {BundleDefinition} bundle
+ * @param {number | null | undefined} charmCount
+ * @returns {BundleDefinition}
+ */
+export function withBundleSize(bundle, charmCount) {
+  return Number.isInteger(charmCount) ? { ...bundle, charmCount } : bundle
+}
+
+/**
  * @param {BundleDefinition} bundle
  */
 export function getBundleBase(bundle) {

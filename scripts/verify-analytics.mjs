@@ -137,13 +137,23 @@ trackBundleViewed({
 })
 assert(count(AnalyticsEvent.BUNDLE_VIEWED) === 1, 'bundle viewed once')
 
+// Product page views are de-duped per surface, so a card view never swallows them.
+trackBundleViewed({ bundleId: 'silver-best-sellers', source: 'bundle_page', listPrice: 33.7 })
+trackBundleViewed({ bundleId: 'silver-best-sellers', source: 'bundle_page', listPrice: 33.7 })
+assert(count(AnalyticsEvent.BUNDLE_VIEWED) === 2, 'bundle page view fires once, separately from card view')
+assert(last(AnalyticsEvent.BUNDLE_VIEWED)?.props?.source === 'bundle_page', 'bundle view carries source')
+
 trackBundleAdded({
   bundleId: 'silver-best-sellers',
   baseColor: 'silver',
   charmCount: 6,
   cartValue: 33.7,
   itemCount: 7,
+  sizeLinks: 20,
+  source: 'bundle_page',
 })
+assert(last(AnalyticsEvent.BUNDLE_ADDED)?.props?.source === 'bundle_page', 'bundle add carries source')
+assert(last(AnalyticsEvent.BUNDLE_ADDED)?.props?.size_links === 20, 'bundle add carries size')
 
 trackCartViewed({ itemCount: 7, cartValue: 39.7 })
 trackCartViewed({ itemCount: 7, cartValue: 39.7 })
@@ -190,6 +200,8 @@ const files = {
   Home: readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8'),
   CharmBuilder: readFileSync(new URL('../src/components/CharmBuilder.jsx', import.meta.url), 'utf8'),
   BestSellers: readFileSync(new URL('../src/components/BestSellers.jsx', import.meta.url), 'utf8'),
+  BundlePage: readFileSync(new URL('../src/pages/BundlePage.jsx', import.meta.url), 'utf8'),
+  AddBundle: readFileSync(new URL('../src/hooks/useAddBundleToCart.js', import.meta.url), 'utf8'),
   Cart: readFileSync(new URL('../src/pages/Cart.jsx', import.meta.url), 'utf8'),
   OrderConfirmation: readFileSync(new URL('../src/pages/OrderConfirmation.jsx', import.meta.url), 'utf8'),
   EmailSignup: readFileSync(new URL('../src/components/EmailSignup.jsx', import.meta.url), 'utf8'),
@@ -205,7 +217,12 @@ assert(files.CharmBuilder.includes('trackSizeSelected'), 'size')
 assert(files.CharmBuilder.includes('trackCharmAdded'), 'charm add')
 assert(files.CharmBuilder.includes('trackCharmRemoved'), 'charm remove')
 assert(files.BestSellers.includes('trackBundleViewed'), 'bundle view')
-assert(files.BestSellers.includes('trackBundleAdded'), 'bundle add')
+assert(files.BestSellers.includes("useAddBundleToCart({ source: 'best_sellers' })"), 'bundle add (cards)')
+assert(files.AddBundle.includes('trackBundleAdded') && files.AddBundle.includes('source,'), 'bundle add fires with source')
+assert(files.BundlePage.includes("const SOURCE = 'bundle_page'"), 'bundle page source label')
+assert(files.BundlePage.includes('useAddBundleToCart({ source: SOURCE })'), 'bundle page add')
+assert(files.BundlePage.includes('trackBundleViewed'), 'bundle page view')
+assert(files.BundlePage.includes('trackSizeSelected'), 'bundle page size')
 assert(files.Cart.includes('trackCartViewed'), 'cart view')
 assert(files.Cart.includes('trackCheckoutStarted'), 'checkout started')
 assert(files.OrderConfirmation.includes('trackCheckoutReturned'), 'checkout returned')

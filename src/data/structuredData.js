@@ -8,7 +8,7 @@ import {
 } from './site'
 import { CONTACT } from './storeInfo'
 import { SOCIAL_PROFILES } from './social'
-import { BEST_SELLER_BUNDLES, getBundleConfiguredListPrice } from './bundles'
+import { BEST_SELLER_BUNDLES, getBundleConfiguredListPrice, getBundlePath } from './bundles'
 import { locations } from './locations'
 
 /**
@@ -45,7 +45,7 @@ export function buildBestSellerProductsJsonLd() {
     const price = getBundleConfiguredListPrice(bundle)
     return {
       '@type': 'Product',
-      '@id': `${getSiteUrl()}/#product-${bundle.id}`,
+      '@id': `${absoluteUrl(getBundlePath(bundle))}#product`,
       name: bundle.name,
       description: bundle.description,
       image: absoluteUrl(bundle.image),
@@ -55,7 +55,7 @@ export function buildBestSellerProductsJsonLd() {
       },
       offers: {
         '@type': 'Offer',
-        url: absoluteUrl('/#best-sellers'),
+        url: absoluteUrl(getBundlePath(bundle)),
         priceCurrency: 'USD',
         price: price.toFixed(2),
         itemCondition: 'https://schema.org/NewCondition',
@@ -72,6 +72,39 @@ export function buildBestSellerProductsJsonLd() {
       position: index + 1,
       item: product,
     })),
+  }
+}
+
+/**
+ * Product JSON-LD for a bundle page. `price` is the live-calculated price the
+ * page shows. `availability` is only passed in the browser once live inventory
+ * is verified, so prerendered HTML never bakes in a stock claim from build time.
+ *
+ * @param {import('./bundles').BundleDefinition} bundle
+ * @param {{ price: number, availability?: 'InStock' | 'OutOfStock' | null }} offer
+ * @returns {Record<string, unknown>}
+ */
+export function buildBundleProductJsonLd(bundle, { price, availability = null }) {
+  const url = absoluteUrl(getBundlePath(bundle))
+  /** @type {Record<string, unknown>} */
+  const offers = {
+    '@type': 'Offer',
+    url,
+    priceCurrency: 'USD',
+    price: Number(price).toFixed(2),
+    itemCondition: 'https://schema.org/NewCondition',
+  }
+  if (availability) offers.availability = `https://schema.org/${availability}`
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    '@id': `${url}#product`,
+    name: bundle.name,
+    description: bundle.description,
+    image: absoluteUrl(bundle.image),
+    brand: { '@type': 'Brand', name: SITE_NAME },
+    offers,
   }
 }
 

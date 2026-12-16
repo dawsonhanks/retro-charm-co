@@ -1,28 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useCart } from '../context/CartContext.jsx'
-import {
-  BEST_SELLER_BUNDLES,
-  buildBundleCartPayload,
-  formatBundlePrice,
-  resolveBundle,
-} from '../data/bundles'
-import { getInventory, isInventoryAuthoritative, INVENTORY_OUTAGE_MESSAGE } from '../lib/inventory'
+import { useEffect, useMemo, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { BEST_SELLER_BUNDLES, formatBundlePrice, getBundlePath, resolveBundle } from '../data/bundles'
 import { useInventory } from '../hooks/useInventory'
+import { useAddBundleToCart } from '../hooks/useAddBundleToCart'
 import { InventoryStatusBanner } from './InventoryStatusBanner'
-import { trackBundleAdded, trackBundleViewed, trackCreateBraceletClicked } from '../lib/analytics'
+import { trackBundleViewed, trackCreateBraceletClicked } from '../lib/analytics'
 import { holidayCta } from '../config/seasonal.js'
 
 /**
  * Homepage “Shop Best Sellers” ready-made bracelet bundles.
  */
 export function BestSellers() {
-  const navigate = useNavigate()
-  const { addItem, addBraceletBuild } = useCart()
   const inventory = useInventory()
-  const [addingId, setAddingId] = useState(null)
-  const [feedback, setFeedback] = useState(null)
-  const addLockRef = useRef(false)
+  // Cart flow (live re-check, payload, trackBundleAdded) lives in the shared hook.
+  const { addBundle, addingId, feedback } = useAddBundleToCart({ source: 'best_sellers' })
 
   const inventoryStatus = inventory.verified ? inventory.status : 'unavailable'
 
@@ -41,66 +32,6 @@ export function BestSellers() {
   // "Availability unavailable" only after a real failure/timeout; while the first live
   // request is running the cards show "Checking stock…" (still not purchasable).
   const stockLookupBlocked = inventory.purchasesBlocked && !inventory.loading
-
-  async function handleAddToCart(bundleId) {
-    if (addLockRef.current || addingId) return
-    addLockRef.current = true
-    setAddingId(bundleId)
-    setFeedback(null)
-
-    try {
-      const rowsResult = await getInventory()
-      if (!isInventoryAuthoritative(rowsResult)) {
-        setFeedback({
-          type: 'error',
-          message: rowsResult.message ?? INVENTORY_OUTAGE_MESSAGE,
-        })
-        return
-      }
-
-      const bundle = BEST_SELLER_BUNDLES.find((entry) => entry.id === bundleId)
-      if (!bundle) throw new Error('Bundle not found.')
-
-      const fresh = resolveBundle(bundle, rowsResult.map, { status: rowsResult.status })
-      if (!fresh.available) {
-        setFeedback({
-          type: 'error',
-          message: `${bundle.name} is currently unavailable. Customize a similar look in Charm Studio.`,
-        })
-        return
-      }
-
-      const { items, build } = buildBundleCartPayload(fresh)
-      for (const item of items) {
-        addItem(item)
-      }
-      addBraceletBuild(build)
-
-      trackBundleAdded({
-        bundleId: bundle.id,
-        baseColor: fresh.base?.metal ?? null,
-        charmCount: fresh.resolvedCharms?.length ?? bundle.charmIds.length,
-        cartValue: fresh.price,
-        itemCount: items.reduce((sum, item) => sum + (item.quantity ?? 1), 0),
-      })
-
-      setFeedback({
-        type: 'success',
-        message: `${bundle.name} added to cart.`,
-      })
-
-      await new Promise((resolve) => setTimeout(resolve, 350))
-      navigate('/cart')
-    } catch (error) {
-      setFeedback({
-        type: 'error',
-        message: error instanceof Error ? error.message : 'Could not add this bundle to cart.',
-      })
-    } finally {
-      addLockRef.current = false
-      setAddingId(null)
-    }
-  }
 
   return (
     <section
@@ -162,7 +93,7 @@ export function BestSellers() {
                 stockLookupBlocked={stockLookupBlocked}
                 adding={addingId === resolved.bundle.id}
                 anyAdding={addingId != null}
-                onAdd={() => handleAddToCart(resolved.bundle.id)}
+                onAdd={() => addBundle(resolved.bundle.id)}
               />
             </li>
           ))}
@@ -211,7 +142,12 @@ function BundleCard({
       ref={cardRef}
       className="flex h-full flex-col overflow-hidden rounded-3xl border-2 border-jscolors-gold/35 bg-white/90 shadow-sm"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-jscolors-cream">
+      <Link
+        to={getBundlePath(bundle)}
+        tabIndex={-1}
+        aria-hidden
+        className="relative block aspect-[4/3] overflow-hidden bg-jscolors-cream"
+      >
         <img
           src={bundle.image}
           alt=""
@@ -222,10 +158,17 @@ function BundleCard({
         <span className="absolute left-3 top-3 rounded-full bg-jscolors-ink/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
           {stockLabel}
         </span>
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="font-display text-xl font-bold text-jscolors-ink">{bundle.name}</h3>
+        <h3 className="font-display text-xl font-bold text-jscolors-ink">
+          <Link
+            to={getBundlePath(bundle)}
+            className="hover:text-jscolors-blue hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold"
+          >
+            {bundle.name}
+          </Link>
+        </h3>
         <p className="mt-1 text-sm text-jscolors-ink/70">{bundle.description}</p>
         <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-jscolors-ink/55">
           {metalLabel} · {bundle.charmCount} links
@@ -271,6 +214,13 @@ function BundleCard({
           </button>
         )}
 
+        <Link
+          to={getBundlePath(bundle)}
+          className="mt-3 block text-center text-sm font-semibold text-jscolors-blue underline decoration-jscolors-gold-warm/70 underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold"
+        >
+          Details &amp; sizes
+        </Link>
+
         {!available && inventoryReady && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-800" role="status">
             {unavailableCharms.length > 0
@@ -306,7 +256,7 @@ function useBundleViewTracking(cardRef, bundleId) {
         if (entries.some((entry) => entry.isIntersecting)) {
           if (seen.current) return
           seen.current = true
-          trackBundleViewed({ bundleId })
+          trackBundleViewed({ bundleId, source: 'best_sellers' })
           observer.disconnect()
         }
       },
