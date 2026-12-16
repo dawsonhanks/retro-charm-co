@@ -31,7 +31,7 @@ export const HOLIDAY_THEME = {
   shippingCutoff: {
     cutoffDate: '2026-12-18',
     beforeText: 'Holiday orders ship in 3–5 business days, so order soon for Christmas',
-    afterText: 'The Christmas delivery cutoff has passed — orders placed now may arrive after Dec 25.',
+    afterText: 'Orders placed now may arrive after Dec 25',
     hideAfter: '2026-12-25',
   },
 
