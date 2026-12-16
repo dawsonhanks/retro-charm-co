@@ -41,7 +41,7 @@ function pass(name, detail = {}) {
     assert(!nameMetal.has(key), `duplicate name+metal inventory key ${key} (${charm.id})`)
     nameMetal.add(key)
   }
-  assert(ids.size === 115, `expected 115 charms, got ${ids.size}`)
+  assert(ids.size === 130, `expected 130 charms, got ${ids.size}`)
   pass('unique-skus', { count: ids.size })
 }
 
