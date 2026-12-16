@@ -30,6 +30,10 @@ export default function Cart() {
   const [itemsOpen, setItemsOpen] = useState(false)
   const itemsListId = useId()
   const errorRef = useRef(null)
+  // The phone sticky bar is hidden while the main Checkout button is on screen.
+  const mainCheckoutRef = useRef(null)
+  const [mainCheckoutVisible, setMainCheckoutVisible] = useState(false)
+  const hasItems = items.length > 0
   // Per-mount key factory: retries of an unchanged cart reuse one Square
   // idempotency key, but no two sessions/shoppers ever share one.
   const [getIdempotencyKey] = useState(() => createCheckoutIdempotencyKeyFactory())
@@ -52,6 +56,19 @@ export default function Cart() {
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [error])
+
+  useEffect(() => {
+    const button = mainCheckoutRef.current
+    if (!hasItems || !button || typeof IntersectionObserver === 'undefined') {
+      setMainCheckoutVisible(false)
+      return undefined
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      setMainCheckoutVisible(entry.isIntersecting)
+    })
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [hasItems])
 
   function handleEmptyCart() {
     if (window.confirm('Empty your cart?')) {
@@ -236,6 +253,7 @@ export default function Cart() {
               </div>
 
               <button
+                ref={mainCheckoutRef}
                 type="button"
                 onClick={handleCheckout}
                 disabled={loading}
@@ -282,7 +300,7 @@ export default function Cart() {
         )}
       </section>
 
-      {items.length > 0 ? (
+      {hasItems && !mainCheckoutVisible ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-jscolors-gold/35 bg-jscolors-cream/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur md:hidden">
           <div className="mx-auto flex max-w-3xl items-center gap-4">
             <div className="min-w-0">
