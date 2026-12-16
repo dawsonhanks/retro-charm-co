@@ -6,7 +6,10 @@ import { HowItWorks } from '../components/HowItWorks'
 import { PageMeta } from '../components/PageMeta'
 import { StarField } from '../components/RetroAccents'
 import { HolidayHeroBadge } from '../components/holiday/HolidayHeroBadge'
-import { isHolidayActive } from '../config/seasonal'
+import { HolidayShippingNotice } from '../components/holiday/HolidayShippingNotice'
+import { HolidayGiftGuide } from '../components/holiday/HolidayGiftGuide'
+import { HolidayCharmPicks } from '../components/holiday/HolidayCharmPicks'
+import { holidayCta, isHolidayActive } from '../config/seasonal'
 import { BASE_OPTIONS } from '../data/charms'
 import { getHomeHeroPhoto } from '../data/customerProof'
 import { DEFAULT_TITLE, HOME_OG_IMAGE_PATH } from '../data/site'
@@ -261,28 +264,34 @@ export default function Home() {
             <div className="mt-4 flex w-full max-w-md flex-col items-stretch gap-2 sm:mt-6 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center md:justify-start">
               <Link
                 to={{ pathname: '/', hash: BEST_SELLERS_HASH }}
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-jscolors-gold/55 bg-jscolors-cta px-7 py-2.5 text-sm font-semibold text-jscolors-cream shadow-lg shadow-jscolors-cta/20 transition hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold sm:px-8 sm:text-base"
+                className={`inline-flex min-h-11 items-center justify-center rounded-full border border-jscolors-gold/55 bg-jscolors-cta px-7 py-2.5 text-sm font-semibold text-jscolors-cream shadow-lg shadow-jscolors-cta/20 transition hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold sm:px-8 sm:text-base${holidayCta('full')}`}
               >
                 Shop Best Sellers
               </Link>
 
               <Link
                 to="/create"
-                className={secondaryCtaClassName}
+                className={`${secondaryCtaClassName}${holidayCta('light')}`}
                 onClick={() => trackCreateBraceletClicked({ source: 'home_hero' })}
               >
                 Create Your Bracelet
               </Link>
             </div>
 
+            {isHolidayActive() ? <HolidayShippingNotice className="mt-4" /> : null}
+
             <HeroTrustRow />
           </div>
         </div>
       </section>
 
+      {isHolidayActive() ? <HolidayGiftGuide /> : null}
+
       <HowItWorks />
 
       <BestSellers />
+
+      {isHolidayActive() ? <HolidayCharmPicks /> : null}
 
       <CustomerProofStrip />
 

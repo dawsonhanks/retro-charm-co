@@ -11,6 +11,7 @@ import { getInventory, isInventoryAuthoritative, INVENTORY_OUTAGE_MESSAGE } from
 import { useInventory } from '../hooks/useInventory'
 import { InventoryStatusBanner } from './InventoryStatusBanner'
 import { trackBundleAdded, trackBundleViewed, trackCreateBraceletClicked } from '../lib/analytics'
+import { holidayCta } from '../config/seasonal.js'
 
 /**
  * Homepage “Shop Best Sellers” ready-made bracelet bundles.
@@ -256,7 +257,7 @@ function BundleCard({
             type="button"
             onClick={onAdd}
             disabled={disabled}
-            className="mt-5 w-full rounded-full bg-jscolors-cta px-4 py-3 text-sm font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover disabled:cursor-not-allowed disabled:opacity-60"
+            className={`mt-5 w-full rounded-full bg-jscolors-cta px-4 py-3 text-sm font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover disabled:cursor-not-allowed disabled:opacity-60${holidayCta('subtle')}`}
           >
             {adding ? 'Adding…' : !inventoryReady ? 'Checking stock…' : 'Add to Cart'}
           </button>

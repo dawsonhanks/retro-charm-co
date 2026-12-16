@@ -22,6 +22,9 @@ import { WATCHES, WATCH_PRICE_FROM } from '../data/watches'
 import { useCart } from '../context/CartContext.jsx'
 import { useInventory } from '../hooks/useInventory'
 import { isCharmVerifiedOutOfStock } from '../utils/inventory'
+import { useScrollToHash } from '../hooks/useScrollToHash'
+import { holidayCta, isHolidayActive } from '../config/seasonal.js'
+import { HolidayShippingNotice } from '../components/holiday/HolidayShippingNotice'
 
 const META = {
   path: '/shop',
@@ -95,7 +98,7 @@ function AddToCartButton({ item }) {
       type="button"
       onClick={handleAdd}
       aria-live="polite"
-      className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full bg-jscolors-cta px-4 py-2 text-xs font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold sm:text-sm"
+      className={`mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-full bg-jscolors-cta px-4 py-2 text-xs font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold sm:text-sm${holidayCta('subtle')}`}
     >
       {added ? 'Added ✓' : 'Add to Cart'}
     </button>
@@ -327,6 +330,7 @@ function WatchCard({ item, index }) {
 
 export default function Shop() {
   const [activeFilter, setActiveFilter] = useState('all')
+  useScrollToHash()
   const inventory = useInventory()
   const inventoryStatus = inventory.verified ? inventory.status : 'unavailable'
 
@@ -348,6 +352,7 @@ export default function Shop() {
       <header className="border-b border-jscolors-gold/25 bg-jscolors-blue px-4 py-14 text-center text-jscolors-cream md:py-20">
         <SparkleRow className="mx-auto opacity-90" />
         <h1 className="mt-6 font-display text-4xl font-bold md:text-5xl">Shop the Collection</h1>
+        {isHolidayActive() ? <HolidayShippingNotice tone="dark" className="mt-4" /> : null}
         <p className="mx-auto mt-4 max-w-2xl text-jscolors-cream/85">
           Browse everything we make — bracelet bases, Italian charms and dangles, charm watches, beaded bag charms, charm keychains, and builder tools.
           See something you love? Build it in the Charm Studio or come find us at the market.
@@ -531,7 +536,7 @@ export default function Shop() {
           </p>
           <Link
             to="/create"
-            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-full border border-jscolors-gold/55 bg-jscolors-cta px-8 py-2.5 text-sm font-semibold text-jscolors-cream shadow-lg shadow-jscolors-cta/20 transition hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold sm:text-base"
+            className={`mt-7 inline-flex min-h-11 items-center justify-center rounded-full border border-jscolors-gold/55 bg-jscolors-cta px-8 py-2.5 text-sm font-semibold text-jscolors-cream shadow-lg shadow-jscolors-cta/20 transition hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold sm:text-base${holidayCta('full')}`}
           >
             Open the Charm Studio
           </Link>

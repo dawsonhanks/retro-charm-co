@@ -10,6 +10,8 @@ import { AnalyticsBootstrap } from './components/AnalyticsBootstrap.jsx'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary.jsx'
 import { HolidayAnnouncementBar } from './components/holiday/HolidayAnnouncementBar.jsx'
 import { Snowfall } from './components/holiday/Snowfall.jsx'
+import { HolidayGarland } from './components/holiday/HolidayGarland.jsx'
+import { HolidayFavicon } from './components/holiday/HolidayFavicon.jsx'
 import { isHolidayActive } from './config/seasonal.js'
 import Home from './pages/Home.jsx'
 
@@ -78,8 +80,10 @@ function Shell() {
           </Suspense>
         </RouteErrorBoundary>
       </main>
+      {holidayActive ? <HolidayGarland /> : null}
       <Footer />
       {holidayActive ? <Snowfall /> : null}
+      {holidayActive ? <HolidayFavicon /> : null}
     </div>
   )
 }
