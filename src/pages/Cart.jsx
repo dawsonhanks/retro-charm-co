@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { SparkleRow } from '../components/RetroAccents'
 import { CartItemThumbnail } from '../components/CartItemThumbnail'
@@ -26,6 +26,10 @@ export default function Cart() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [unavailableItems, setUnavailableItems] = useState([])
+  // Per-item list is collapsed under the bracelet build preview by default.
+  const [itemsOpen, setItemsOpen] = useState(false)
+  const itemsListId = useId()
+  const errorRef = useRef(null)
   // Per-mount key factory: retries of an unchanged cart reuse one Square
   // idempotency key, but no two sessions/shoppers ever share one.
   const [getIdempotencyKey] = useState(() => createCheckoutIdempotencyKeyFactory())
@@ -42,6 +46,12 @@ export default function Cart() {
   useEffect(() => {
     trackCartViewed(cartViewMetrics)
   }, [cartViewMetrics])
+
+  // The sticky mobile bar can trigger checkout while the inline error area is
+  // off-screen; bring the message into view whenever a new error appears.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [error])
 
   function handleEmptyCart() {
     if (window.confirm('Empty your cart?')) {
@@ -70,6 +80,8 @@ export default function Cart() {
       if (!validation.ok) {
         setError(validation.message ?? INVENTORY_OUTAGE_MESSAGE)
         setUnavailableItems(validation.unavailableItems ?? [])
+        // Reveal the per-item list so the blocked items' labels are visible.
+        if (validation.unavailableItems?.length) setItemsOpen(true)
         setLoading(false)
         return
       }
@@ -93,6 +105,11 @@ export default function Cart() {
     }
   }
 
+  const hasBuilds = braceletBuilds.length > 0
+  // With no bracelet build there is nothing else to show, so the list stays visible.
+  const showItemList = !hasBuilds || itemsOpen
+  const checkoutLabel = loading ? 'Verifying inventory…' : 'Checkout'
+
   return (
     <>
       <PageMeta
@@ -102,7 +119,9 @@ export default function Cart() {
         noindex
       />
 
-      <section className="mx-auto max-w-3xl px-4 py-12 md:py-16">
+      <section
+        className={`mx-auto max-w-3xl px-4 pt-12 md:py-16 ${items.length > 0 ? 'pb-32' : 'pb-12'}`}
+      >
         <div className="text-center">
           <SparkleRow className="mx-auto" />
           <h1 className="mt-6 font-display text-4xl font-bold text-jscolors-ink md:text-5xl">Your Cart</h1>
@@ -121,49 +140,80 @@ export default function Cart() {
         ) : (
           <div className="mt-10 space-y-6">
             <BraceletBuildsPreview builds={braceletBuilds} />
-            {braceletBuilds.length > 0 ? (
-              <p className="text-xs text-jscolors-ink/60">
-                Every charm and base in your build{braceletBuilds.length === 1 ? '' : 's'} above is also listed
-                individually below so you can adjust quantities or remove one — nothing is charged twice.
-              </p>
+
+            {hasBuilds ? (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setItemsOpen((open) => !open)}
+                  aria-expanded={itemsOpen}
+                  aria-controls={itemsListId}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-jscolors-gold/50 bg-white px-5 py-2 text-sm font-semibold text-jscolors-ink transition hover:border-jscolors-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold"
+                >
+                  Edit items
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className={`h-4 w-4 transition-transform ${itemsOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+                {itemsOpen ? (
+                  <p className="mt-3 text-xs text-jscolors-ink/60">
+                    Every charm and base in your build{braceletBuilds.length === 1 ? '' : 's'} above is listed
+                    individually below so you can adjust quantities or remove one — nothing is charged twice.
+                  </p>
+                ) : null}
+              </div>
             ) : null}
-            <ul className="divide-y divide-jscolors-gold/25 rounded-3xl border-2 border-jscolors-gold/35 bg-white/80 shadow-lg">
-              {items.map((item) => {
-                const blocked = unavailableItems.some((u) => u.id === item.id)
-                return (
-                  <li key={item.id} className="flex items-start gap-3 px-4 py-5 sm:gap-4 sm:px-6">
-                    <CartItemThumbnail item={item} />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-display text-lg font-semibold text-jscolors-ink">{item.name}</p>
-                      <p className="mt-1 text-xs font-medium uppercase tracking-wide text-jscolors-ink/60">
-                        {item.metal}
-                      </p>
-                      <p className="mt-1 text-sm text-jscolors-blue">{formatPrice(item.price)} each</p>
-                      {blocked ? (
-                        <p className="mt-2 text-xs font-semibold text-red-700" role="status">
-                          {unavailableItems.find((u) => u.id === item.id)?.label ?? 'Unavailable'}
+
+            {showItemList ? (
+              <ul
+                id={itemsListId}
+                className="divide-y divide-jscolors-gold/25 rounded-3xl border-2 border-jscolors-gold/35 bg-white/80 shadow-lg"
+              >
+                {items.map((item) => {
+                  const blocked = unavailableItems.some((u) => u.id === item.id)
+                  return (
+                    <li key={item.id} className="flex items-start gap-3 px-4 py-5 sm:gap-4 sm:px-6">
+                      <CartItemThumbnail item={item} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-lg font-semibold text-jscolors-ink">{item.name}</p>
+                        <p className="mt-1 text-xs font-medium uppercase tracking-wide text-jscolors-ink/60">
+                          {item.metal}
                         </p>
-                      ) : null}
-                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <CartItemQuantityControls
-                          itemName={item.name}
-                          quantity={item.quantity}
-                          onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
-                          onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
-                        />
-                        <RemoveCartItemButton
-                          itemName={item.name}
-                          onClick={() => removeItem(item.id)}
-                        />
+                        <p className="mt-1 text-sm text-jscolors-blue">{formatPrice(item.price)} each</p>
+                        {blocked ? (
+                          <p className="mt-2 text-xs font-semibold text-red-700" role="status">
+                            {unavailableItems.find((u) => u.id === item.id)?.label ?? 'Unavailable'}
+                          </p>
+                        ) : null}
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                          <CartItemQuantityControls
+                            itemName={item.name}
+                            quantity={item.quantity}
+                            onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
+                            onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
+                          />
+                          <RemoveCartItemButton
+                            itemName={item.name}
+                            onClick={() => removeItem(item.id)}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <p className="shrink-0 pt-1 font-semibold text-jscolors-blue">
-                      {formatPrice(item.price * item.quantity)}
-                    </p>
-                  </li>
-                )
-              })}
-            </ul>
+                      <p className="shrink-0 pt-1 font-semibold text-jscolors-blue">
+                        {formatPrice(item.price * item.quantity)}
+                      </p>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : null}
 
             <div className="rounded-3xl border-2 border-jscolors-gold/35 bg-white/80 p-6 shadow-lg">
               <div className="space-y-2 text-sm">
@@ -184,19 +234,18 @@ export default function Cart() {
                   {formatPrice(orderTotal)}
                 </span>
               </div>
-              <p className="mt-2 text-xs text-jscolors-ink/60">
-                {fulfillmentCopy ? `${fulfillmentCopy}. ` : ''}
-                Shipping is ${FLAT_RATE_SHIPPING.toFixed(2)} once per order, no matter how many bracelets
-                you add. Tax is calculated by Square at checkout. Plain filler links are included free and
-                are not charged.
-              </p>
 
-              <CustomerProofNearCta className="mt-5" heading="Customers love these details" />
-              <TrustPanel className="mt-5" compact />
-              <PolicyLinks className="mt-4" />
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={loading}
+                className="mt-5 w-full rounded-full bg-jscolors-cta px-6 py-3 text-sm font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {checkoutLabel}
+              </button>
 
               {error && (
-                <div className="mt-4 space-y-2">
+                <div ref={errorRef} className="mt-4 scroll-mb-32 space-y-2 md:scroll-mb-0">
                   {error === INVENTORY_OUTAGE_MESSAGE ? (
                     <InventoryStatusBanner message={error} />
                   ) : (
@@ -207,27 +256,50 @@ export default function Cart() {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={handleCheckout}
-                disabled={loading}
-                className="mt-6 w-full rounded-full bg-jscolors-cta px-6 py-3 text-sm font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {loading ? 'Verifying inventory…' : 'Checkout'}
-              </button>
+              <p className="mt-4 text-xs text-jscolors-ink/60">
+                {fulfillmentCopy ? `${fulfillmentCopy}. ` : ''}
+                Shipping is ${FLAT_RATE_SHIPPING.toFixed(2)} once per order, no matter how many bracelets
+                you add. Tax is calculated by Square at checkout. Plain filler links are included free and
+                are not charged.
+              </p>
 
               <button
                 type="button"
                 onClick={handleEmptyCart}
                 disabled={loading}
-                className="mt-3 w-full rounded-full border-2 border-jscolors-ink/20 bg-white px-6 py-3 text-sm font-semibold text-jscolors-ink/70 transition hover:border-jscolors-gold hover:text-jscolors-ink disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 w-full rounded-full border-2 border-jscolors-ink/20 bg-white px-6 py-3 text-sm font-semibold text-jscolors-ink/70 transition hover:border-jscolors-gold hover:text-jscolors-ink disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Empty Cart
               </button>
             </div>
+
+            <div>
+              <CustomerProofNearCta heading="Customers love these details" />
+              <TrustPanel className="mt-5" compact />
+              <PolicyLinks className="mt-4" />
+            </div>
           </div>
         )}
       </section>
+
+      {items.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-jscolors-gold/35 bg-jscolors-cream/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur md:hidden">
+          <div className="mx-auto flex max-w-3xl items-center gap-4">
+            <div className="min-w-0">
+              <p className="text-xs text-jscolors-ink/65">Total before tax</p>
+              <p className="font-display text-xl font-bold text-jscolors-blue">{formatPrice(orderTotal)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCheckout}
+              disabled={loading}
+              className="ml-auto min-h-11 flex-1 rounded-full bg-jscolors-cta px-6 py-3 text-sm font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {checkoutLabel}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }
