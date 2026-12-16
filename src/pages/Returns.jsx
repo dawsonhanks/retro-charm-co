@@ -1,12 +1,7 @@
 import { InfoPageLayout, InfoSection } from '../components/InfoPageLayout'
-import { RETURNS_INFO } from '../data/storeInfo'
+import { RETURNS_INFO, getInfoPage } from '../data/storeInfo'
 
-const META = {
-  path: '/returns',
-  title: 'Returns & Exchanges | RetroCharm Co',
-  description:
-    'Return eligibility, damaged-order help, and how to contact RetroCharm Co about your order.',
-}
+const META = getInfoPage('/returns')
 
 const linkClassName =
   'font-semibold text-jscolors-blue underline decoration-jscolors-gold-warm/70 underline-offset-2'

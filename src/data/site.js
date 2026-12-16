@@ -9,7 +9,7 @@ export const SITE_NAME = 'RetroCharm Co'
 
 export const DEFAULT_SITE_URL = 'https://www.theretrocharmco.com'
 
-export const DEFAULT_TITLE = 'RetroCharm Co | Italian Charm Bracelets in Utah'
+export const DEFAULT_TITLE = 'Custom Italian Charm Bracelets Handmade in Utah | RetroCharm Co'
 
 export const DEFAULT_DESCRIPTION =
   'Custom Italian charm bracelets built online. Pick your base, choose your charms, and wear your story — handmade with love in Utah.'

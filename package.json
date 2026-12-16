@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "verify": "npx vite-node scripts/verify-hardening.mjs && npx vite-node scripts/verify-sizing.mjs && npx vite-node scripts/verify-bundles.mjs && npx vite-node scripts/verify-policies.mjs && npx vite-node scripts/verify-catalog.mjs && npx vite-node scripts/verify-analytics.mjs && npx vite-node scripts/verify-customer-proof.mjs && npx vite-node scripts/verify-seo-links.mjs && npx vite-node scripts/verify-conversion-qa.mjs && npx vite-node scripts/verify-webhook.mjs && npx vite-node scripts/verify-inventory.mjs",

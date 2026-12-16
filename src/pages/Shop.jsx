@@ -28,9 +28,9 @@ import { HolidayShippingNotice } from '../components/holiday/HolidayShippingNoti
 
 const META = {
   path: '/shop',
-  title: 'Shop the Collection | RetroCharm Co',
+  title: 'Italian Charm Bracelets & Gold and Silver Charms | RetroCharm Co',
   description:
-    'Browse the full RetroCharm Co collection — bracelet bases, Italian charms, dangles, charm watches, beaded bag charms, charm keychains, and builder tools. Build a bracelet in the Charm Studio or find us at the market.',
+    'Shop Italian charm bracelets, gold and silver charms, dangles, charm watch bands, bag charms and keychains. Bracelets start at $10 and charms at $3.95.',
 }
 
 // Bracelet bases only — watch bands get their own (coming soon) section below.

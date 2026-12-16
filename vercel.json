@@ -1,8 +1,23 @@
 {
+  "buildCommand": "npm run build",
+  "headers": [
+    {
+      "source": "/(cart|order-confirmation|spa-fallback\\.html)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    }
+  ],
   "rewrites": [
+    { "source": "/shop", "destination": "/shop.html" },
+    { "source": "/create", "destination": "/create.html" },
+    { "source": "/find-us", "destination": "/find-us.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/shipping", "destination": "/shipping.html" },
+    { "source": "/returns", "destination": "/returns.html" },
+    { "source": "/materials", "destination": "/materials.html" },
+    { "source": "/faq", "destination": "/faq.html" },
     {
       "source": "/((?!api/|robots\\.txt|sitemap\\.xml).*)",
-      "destination": "/index.html"
+      "destination": "/spa-fallback.html"
     }
   ]
 }

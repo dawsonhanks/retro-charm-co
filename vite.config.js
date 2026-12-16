@@ -97,7 +97,7 @@ function localApiPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, isSsrBuild }) => {
   // Load all env vars (not only VITE_*) so the local API can read server secrets.
   const env = loadEnv(mode, process.cwd(), '')
   for (const [key, value] of Object.entries(env)) {
@@ -108,5 +108,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss(), localApiPlugin()],
+    // The SSR build (src/entry-server.jsx) only feeds scripts/prerender.mjs:
+    // skip copying public/ into it. The client manifest lets the prerender
+    // script add modulepreload hints for each route's lazy chunk.
+    publicDir: isSsrBuild ? false : 'public',
+    build: isSsrBuild ? {} : { manifest: true },
   }
 })

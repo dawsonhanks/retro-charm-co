@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { Routes, Route, Outlet, useLocation } from 'react-router-dom'
 import { Analytics } from '@vercel/analytics/react'
 import { Navbar } from './components/Navbar.jsx'
@@ -14,18 +14,19 @@ import { HolidayGarland } from './components/holiday/HolidayGarland.jsx'
 import { HolidayFavicon } from './components/holiday/HolidayFavicon.jsx'
 import { isHolidayActive } from './config/seasonal.js'
 import Home from './pages/Home.jsx'
-
-const Shop = lazy(() => import('./pages/Shop.jsx'))
-const Create = lazy(() => import('./pages/Create.jsx'))
-const FindUs = lazy(() => import('./pages/FindUs.jsx'))
-const About = lazy(() => import('./pages/About.jsx'))
-const Cart = lazy(() => import('./pages/Cart.jsx'))
-const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation.jsx'))
-const Shipping = lazy(() => import('./pages/Shipping.jsx'))
-const Returns = lazy(() => import('./pages/Returns.jsx'))
-const Materials = lazy(() => import('./pages/Materials.jsx'))
-const FaqPage = lazy(() => import('./pages/FaqPage.jsx'))
-const NotFound = lazy(() => import('./pages/NotFound.jsx'))
+import {
+  Shop,
+  Create,
+  FindUs,
+  About,
+  Cart,
+  OrderConfirmation,
+  Shipping,
+  Returns,
+  Materials,
+  FaqPage,
+  NotFound,
+} from './routePages.js'
 
 function RouteFallback() {
   const { pathname } = useLocation()

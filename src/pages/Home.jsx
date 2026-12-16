@@ -176,7 +176,7 @@ function RulerIcon() {
   )
 }
 
-const HOME_DESCRIPTION = `Custom Italian charm bracelets from $${STARTING_BRACELET_PRICE}. Pick your base, choose your charms, and order your story.`
+const HOME_DESCRIPTION = `Build a custom Italian charm bracelet online from $${STARTING_BRACELET_PRICE}. Choose a gold or silver base, add charms that tell your story, and we'll assemble it by hand in Utah.`
 
 export default function Home() {
   const [linkOrder, setLinkOrder] = useState(loadInitialLinkOrder)

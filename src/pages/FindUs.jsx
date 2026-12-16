@@ -10,9 +10,9 @@ const weeklyRows = [
   { day: 'Wednesdays', note: 'Orem location only', time: '5-9 PM through September; 5-8 PM in October' },
 ]
 
-const TITLE = 'Find Us in Orem | RetroCharm Co'
+const TITLE = 'Charm Bracelets at Sunset Farmers Market, Orem UT | RetroCharm Co'
 const DESCRIPTION =
-  'Find RetroCharm Co at the Sunset Farmers Market in Orem — address, hours, map, and calendar download.'
+  'Build an Italian charm bracelet in person at the Sunset Farmers Market in Orem, Utah. Get our market address, hours, map and a calendar reminder.'
 
 export default function FindUs() {
   const location = locations[0]

@@ -4,9 +4,9 @@ import { SparkleRow, FloatingHearts } from '../components/RetroAccents'
 import { HOME_OG_IMAGE_PATH } from '../data/site'
 import { buildWebPageJsonLd } from '../data/structuredData'
 
-const TITLE = 'Customer Photos | RetroCharm Co'
+const TITLE = 'Customer Photos: Custom Italian Charm Bracelets | RetroCharm Co'
 const DESCRIPTION =
-  'See how customers style RetroCharm Co bracelets for fit, personalization, gifting, and stacking — real photos from the community.'
+  'Real customer photos of RetroCharm Co Italian charm bracelets. See how people stack, personalize and gift their custom gold and silver bracelets.'
 
 export default function About() {
   return (

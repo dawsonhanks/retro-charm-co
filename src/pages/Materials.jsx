@@ -1,12 +1,7 @@
 import { InfoPageLayout, InfoSection } from '../components/InfoPageLayout'
-import { MATERIALS_INFO } from '../data/storeInfo'
+import { MATERIALS_INFO, getInfoPage } from '../data/storeInfo'
 
-const META = {
-  path: '/materials',
-  title: 'Materials & Care | RetroCharm Co',
-  description:
-    'Stainless steel materials, gold-tone and silver-tone finishes, water and care guidance, and sizing for RetroCharm Co bracelets.',
-}
+const META = getInfoPage('/materials')
 
 const linkClassName =
   'font-semibold text-jscolors-blue underline decoration-jscolors-gold-warm/70 underline-offset-2'

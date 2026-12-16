@@ -75,6 +75,9 @@ export function CartDrawer({ isOpen, onClose }) {
     ? { duration: 0.01 }
     : { type: 'spring', stiffness: 320, damping: 32 }
 
+  // Build-time prerender (scripts/prerender.mjs) has no document; the drawer is closed there anyway.
+  if (typeof document === 'undefined') return null
+
   return createPortal(
     <AnimatePresence>
       {isOpen && (

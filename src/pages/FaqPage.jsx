@@ -1,13 +1,8 @@
 import { InfoPageLayout } from '../components/InfoPageLayout'
 import { FAQ } from '../components/FAQ'
-import { FAQ_ENTRIES } from '../data/storeInfo'
+import { FAQ_ENTRIES, getInfoPage } from '../data/storeInfo'
 
-const META = {
-  path: '/faq',
-  title: 'FAQ | RetroCharm Co',
-  description:
-    'Answers about building bracelets, shipping, materials, sizing, checkout, and contacting RetroCharm Co.',
-}
+const META = getInfoPage('/faq')
 
 export default function FaqPage() {
   return (

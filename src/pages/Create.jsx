@@ -23,6 +23,12 @@ import {
 } from '../utils/braceletLinks'
 import { buildWebPageJsonLd } from '../data/structuredData'
 
+const META = {
+  title: 'Build Your Own Italian Charm Bracelet Online | RetroCharm Co',
+  description:
+    'Design a custom Italian charm bracelet in our Charm Studio: pick a gold or silver base, add charms, preview your stack and order it online.',
+}
+
 const CharmBuilder = lazy(() =>
   import('../components/CharmBuilder').then((m) => ({ default: m.CharmBuilder })),
 )
@@ -210,14 +216,10 @@ export default function Create() {
   return (
     <>
       <PageMeta
-        title="Charm Studio | RetroCharm Co"
-        description="Browse every charm we carry, build your bracelet online, and order your custom stack."
+        title={META.title}
+        description={META.description}
         path="/create"
-        jsonLd={buildWebPageJsonLd({
-          title: 'Charm Studio | RetroCharm Co',
-          description: 'Browse every charm we carry, build your bracelet online, and order your custom stack.',
-          path: '/create',
-        })}
+        jsonLd={buildWebPageJsonLd({ title: META.title, description: META.description, path: '/create' })}
       />
 
       <header className="relative overflow-hidden border-b border-jscolors-gold/20 bg-gradient-to-b from-jscolors-blue to-jscolors-cta px-4 py-14 text-center text-jscolors-cream md:py-20">

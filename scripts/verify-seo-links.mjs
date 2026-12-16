@@ -13,6 +13,7 @@ import {
   buildOrganizationJsonLd,
 } from '../src/data/structuredData.js'
 import { INFO_PAGES } from '../src/data/storeInfo.js'
+import { FALLBACK_FILE, routeFile, sitemapRoutes } from './prerender.mjs'
 
 function assert(condition, message) {
   if (!condition) throw new Error(message)
@@ -124,15 +125,25 @@ corrected.push('Cart + order confirmation set to noindex')
 pass('page-meta-coverage')
 
 const indexHtml = read('index.html')
-assert(indexHtml.includes('og:image'), 'index.html has OG image fallback')
-assert(indexHtml.includes('rel="canonical"'), 'index.html has canonical fallback')
-assert(
-  indexHtml.includes(HOME_OG_IMAGE_PATH) || indexHtml.includes(HOME_OG_IMAGE_PATH.replace(/^\//, '')),
-  'index.html OG/Twitter image must match HOME_OG_IMAGE_PATH (permitted hero)',
-)
-assert(!indexHtml.includes('customer-photo-9'), 'index.html must not use gallery-only customer-photo-9 for share tags')
+// PageMeta is the only source of SEO tags; static copies in index.html would
+// duplicate them (two canonicals) once React hoists PageMeta's tags into <head>.
+for (const forbidden of [
+  'rel="canonical"',
+  'property="og:url"',
+  'property="og:title"',
+  'property="og:description"',
+  'name="twitter:',
+  'name="description"',
+]) {
+  assert(!indexHtml.includes(forbidden), `index.html must not hardcode ${forbidden}; PageMeta owns it`)
+}
+assert(/<title data-prerender>/.test(indexHtml), 'index.html <title> carries data-prerender so main.jsx can drop it')
+const mainSrc = read('src/main.jsx')
+assert(mainSrc.includes("querySelectorAll('[data-prerender]')"), 'main.jsx removes prerendered head tags before mounting')
+const homeSrc = read('src/pages/Home.jsx')
+assert(homeSrc.includes('image={HOME_OG_IMAGE_PATH}'), 'Home share image must use HOME_OG_IMAGE_PATH (permitted hero)')
 assert(!String(HOME_OG_IMAGE_PATH).includes('customer-photo-9'), 'HOME_OG_IMAGE_PATH must not use gallery-only photo')
-corrected.push('index.html: added default canonical + Open Graph / Twitter tags for first paint / crawlers')
+corrected.push('index.html: removed hardcoded canonical/OG/Twitter tags; PageMeta + build-time prerender own them')
 pass('index-html-share-tags')
 
 // ── Internal link audit (src + public) ─────────────────────────────────────
@@ -183,10 +194,53 @@ assert(unknown.length === 0, `Unknown internal paths linked: ${unknown.join(', '
 pass('internal-links-resolve', { checked: internalHrefs.size })
 
 const sitemap = read('public/sitemap.xml')
-for (const path of ['/', '/shop', '/create', '/find-us', '/about', '/shipping', '/returns', '/materials', '/faq']) {
-  assert(sitemap.includes(`theretrocharmco.com${path === '/' ? '/' : path}`), `sitemap includes ${path}`)
-}
+const PUBLIC_ROUTES = ['/', '/shop', '/create', '/find-us', '/about', '/shipping', '/returns', '/materials', '/faq']
+const sitemapPaths = sitemapRoutes(sitemap)
+assert(
+  JSON.stringify(sitemapPaths) === JSON.stringify(PUBLIC_ROUTES),
+  `sitemap routes must be exactly ${PUBLIC_ROUTES.join(', ')}; got ${sitemapPaths.join(', ')}`,
+)
+assert(!sitemap.includes('/cart'), 'sitemap must not list noindex /cart')
+const urlBlocks = sitemap.match(/<url>[\s\S]*?<\/url>/g) ?? []
+assert(
+  urlBlocks.length === PUBLIC_ROUTES.length && urlBlocks.every((b) => /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/.test(b)),
+  'every sitemap <url> has a <lastmod> date',
+)
 pass('sitemap-aligned')
+
+// ── Prerender + Vercel routing ─────────────────────────────────────────────
+const vercel = JSON.parse(read('vercel.json'))
+for (const path of PUBLIC_ROUTES.filter((p) => p !== '/')) {
+  assert(
+    vercel.rewrites.some((r) => r.source === path && r.destination === `/${routeFile(path)}`),
+    `vercel.json serves prerendered ${path} from /${routeFile(path)}`,
+  )
+}
+const fallback = vercel.rewrites.at(-1)
+assert(fallback.destination === `/${FALLBACK_FILE}`, 'catch-all rewrite (last) falls back to the client shell')
+assert(
+  vercel.headers?.some((h) => h.source.includes('cart') && h.headers.some((x) => x.key === 'X-Robots-Tag' && x.value.includes('noindex'))),
+  '/cart sends X-Robots-Tag: noindex',
+)
+pass('prerender-routing')
+
+// ── Unique titles + descriptions per public route ──────────────────────────
+const metaSources = {
+  '/': [read('src/data/site.js'), homeSrc],
+  '/shop': [read('src/pages/Shop.jsx')],
+  '/create': [read('src/pages/Create.jsx')],
+  '/find-us': [read('src/pages/FindUs.jsx')],
+  '/about': [read('src/pages/About.jsx')],
+}
+const titles = new Set()
+for (const [path, sources] of Object.entries(metaSources)) {
+  const title = sources.join('\n').match(/(?:TITLE|title:) =? ?'([^']+\| RetroCharm Co)'/)?.[1]
+  assert(title, `${path} declares a title ending in "| RetroCharm Co"`)
+  titles.add(title)
+}
+for (const page of INFO_PAGES) titles.add(page.title)
+assert(titles.size === PUBLIC_ROUTES.length, `public route titles must be unique (${titles.size}/${PUBLIC_ROUTES.length})`)
+pass('unique-route-titles')
 
 console.log(
   JSON.stringify(

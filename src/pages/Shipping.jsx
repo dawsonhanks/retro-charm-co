@@ -1,14 +1,9 @@
 import { Link } from 'react-router-dom'
 import { InfoPageLayout, InfoSection } from '../components/InfoPageLayout'
-import { SHIPPING_INFO } from '../data/storeInfo'
+import { SHIPPING_INFO, getInfoPage } from '../data/storeInfo'
 import { FLAT_RATE_SHIPPING } from '../data/shipping'
 
-const META = {
-  path: '/shipping',
-  title: 'Shipping | RetroCharm Co',
-  description:
-    'Flat $6 USPS shipping, 3–5 business day processing, U.S. destinations, and delivery help for RetroCharm Co orders.',
-}
+const META = getInfoPage('/shipping')
 
 const linkClassName =
   'font-semibold text-jscolors-blue underline decoration-jscolors-gold-warm/70 underline-offset-2'

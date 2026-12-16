@@ -77,35 +77,45 @@ export const INFO_PAGES = [
     path: '/shipping',
     label: 'Shipping',
     shortLabel: 'Shipping',
-    title: 'Shipping | RetroCharm Co',
+    title: 'Charm Bracelet Shipping: Flat $6 USPS | RetroCharm Co',
     description:
-      'Flat $6 USPS shipping, 3–5 business day processing, U.S. destinations, and delivery help for RetroCharm Co orders.',
+      'RetroCharm Co ships custom charm bracelets anywhere in the U.S. for a flat $6 by USPS. Handmade orders take 3–5 business days to process.',
   },
   {
     path: '/returns',
     label: 'Returns & Exchanges',
     shortLabel: 'Returns',
-    title: 'Returns & Exchanges | RetroCharm Co',
+    title: 'Returns & Exchanges for Custom Charm Bracelets | RetroCharm Co',
     description:
-      'Return eligibility, damaged-order help, and how to contact RetroCharm Co about your order.',
+      "Our return and exchange policy for custom charm bracelets: what's eligible, what to do if your order arrives damaged, and how to reach us.",
   },
   {
     path: '/materials',
     label: 'Materials & Care',
     shortLabel: 'Materials',
-    title: 'Materials & Care | RetroCharm Co',
+    title: 'Charm Bracelet Materials, Sizing & Care Guide | RetroCharm Co',
     description:
-      'Stainless steel materials, gold-tone and silver-tone finishes, water and care guidance, and sizing for RetroCharm Co bracelets.',
+      'What our Italian charm bracelets are made of: stainless steel links in gold-tone and silver-tone finishes, plus water tips, care and sizing help.',
   },
   {
     path: '/faq',
     label: 'FAQ',
     shortLabel: 'FAQ',
-    title: 'FAQ | RetroCharm Co',
+    title: 'Italian Charm Bracelet FAQ: Sizing, Charms & Orders | RetroCharm Co',
     description:
-      'Answers about building bracelets, shipping, materials, sizing, checkout, and contacting RetroCharm Co.',
+      'Answers to common questions about Italian charm bracelets: building one, sizing, materials, shipping, checkout and how to contact us.',
   },
 ]
+
+/**
+ * @param {string} path
+ * @returns {InfoPageMeta}
+ */
+export function getInfoPage(path) {
+  const page = INFO_PAGES.find((entry) => entry.path === path)
+  if (!page) throw new Error(`Unknown info page: ${path}`)
+  return page
+}
 
 export const FOOTER_POLICY_LINKS = INFO_PAGES.map(({ path, label }) => ({ to: path, label }))
 
