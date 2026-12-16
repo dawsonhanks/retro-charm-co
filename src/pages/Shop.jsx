@@ -351,7 +351,7 @@ export default function Shop() {
       {/* Hero */}
       <header className="border-b border-jscolors-gold/25 bg-jscolors-blue px-4 py-14 text-center text-jscolors-cream md:py-20">
         <SparkleRow className="mx-auto opacity-90" />
-        <h1 className="mt-6 font-display text-4xl font-bold md:text-5xl">Shop the Collection</h1>
+        <h1 className="mt-6 font-display text-4xl font-bold text-jscolors-cream md:text-5xl">Shop the Collection</h1>
         {isHolidayActive() ? <HolidayShippingNotice tone="dark" className="mt-4" /> : null}
         <p className="mx-auto mt-4 max-w-2xl text-jscolors-cream/85">
           Browse everything we make — bracelet bases, Italian charms and dangles, charm watches, beaded bag charms, charm keychains, and builder tools.
@@ -528,7 +528,7 @@ export default function Shop() {
       {/* Closing CTA */}
       <section className="px-4 py-16" aria-labelledby="shop-cta-heading">
         <div className="mx-auto max-w-3xl rounded-3xl border-2 border-jscolors-gold/30 bg-jscolors-blue px-6 py-12 text-center text-jscolors-cream shadow-[var(--shadow-retro-card)] md:px-10">
-          <h2 id="shop-cta-heading" className="font-display text-2xl font-bold md:text-3xl">
+          <h2 id="shop-cta-heading" className="font-display text-2xl font-bold text-jscolors-cream md:text-3xl">
             Ready to build your own?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-jscolors-cream/85">
