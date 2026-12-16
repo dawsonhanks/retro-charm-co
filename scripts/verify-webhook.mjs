@@ -21,7 +21,7 @@ import {
 import { __setPurchaseTrackerForTests } from '../api/_lib/trackPurchase.js'
 import { charms, isFillerCharm } from '../src/data/charms.js'
 import webhookHandler from '../api/square-webhook.js'
-import createCheckoutHandler from '../api/create-checkout.js'
+import createCheckoutHandler, { __setCheckoutInventoryRevalidatorForTests } from '../api/create-checkout.js'
 import logCheckoutAttemptHandler from '../api/log-checkout-attempt.js'
 import { logCheckoutAttempt } from '../api/_lib/checkoutAttempts.js'
 
@@ -1311,6 +1311,33 @@ async function runCheckout(body) {
     process.env.VITE_SUPABASE_URL = savedUrl
   }
   pass('checkout-attempt-logged-on-inventory-unverified')
+}
+
+// C4b. Inventory revalidation that throws is handled like unverified stock
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  let squareCalled = false
+  squareLinkFetchHandler = async () => {
+    squareCalled = true
+    return okSquareLink()
+  }
+  __setCheckoutInventoryRevalidatorForTests(async () => {
+    throw new Error('simulated inventory revalidation crash')
+  })
+  try {
+    const res = await runCheckout({ items: [{ id: charms[0].id, quantity: 1 }], idempotencyKey: 'cart-attempt-inv-throw' })
+    assert(res.statusCode === 503, `a revalidation throw returns 503, got ${res.statusCode}`)
+    assert(res.body.code === 'inventory_unverified' && Array.isArray(res.body.unavailableItems), 'same 503 body shape as unverified stock')
+    assert(/inventory is temporarily unavailable/i.test(res.body.error), 'same customer-facing message as unverified stock')
+    assert(!squareCalled && !res.body.checkoutUrl, 'no Square Payment Link is created')
+    const row = lastAttempt()
+    assert(row.stage === 'inventory' && row.ok === false && row.error_code === 'exception', `logged as inventory/exception, got ${JSON.stringify(row)}`)
+    assert(attemptRows().length === 1, 'exactly one attempt row')
+  } finally {
+    __setCheckoutInventoryRevalidatorForTests(null)
+  }
+  pass('checkout-attempt-logged-when-inventory-revalidation-throws')
 }
 
 // C5. Rejected request bodies are logged too

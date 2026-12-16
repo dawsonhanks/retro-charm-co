@@ -31,6 +31,14 @@ for (const a of ACCESSORY_PRODUCTS) {
   CANONICAL_ITEMS.set(a.id, { name: a.name, price: a.price })
 }
 
+/** Server-side stock revalidation; swappable only by tests (see below). */
+let revalidateInventory = revalidateCheckoutInventory
+
+/** Test-only: replace the inventory revalidator (pass null to restore the real one). */
+export function __setCheckoutInventoryRevalidatorForTests(fn) {
+  revalidateInventory = fn ?? revalidateCheckoutInventory
+}
+
 const MAX_QUANTITY_PER_LINE_ITEM = 50
 const MAX_BRACELET_BUILDS_METADATA = 10
 const MAX_METADATA_VALUE_LENGTH = 450
@@ -220,26 +228,31 @@ export default async function handler(req, res) {
 
   const braceletMetadata = buildOrderBraceletMetadata(braceletBuilds)
 
-  // Fail-safe: never create a Square Payment Link when stock cannot be verified.
-  const inventoryCheck = await revalidateCheckoutInventory({
-    items: items.map((item) => ({ id: item?.id, quantity: item?.quantity })),
-    braceletBuilds: Array.isArray(braceletBuilds) ? braceletBuilds : [],
-  })
-  if (!inventoryCheck.createdPaymentLinkAllowed) {
-    const inventoryCode = inventoryCheck.validation.reason || 'inventory_unverified'
-    return respond(
-      503,
-      {
-        error: inventoryCheck.validation.message || 'Live inventory is temporarily unavailable. Please try again shortly.',
-        code: inventoryCode,
-        unavailableItems: inventoryCheck.validation.unavailableItems ?? [],
-      },
-      STAGE.INVENTORY,
-      inventoryCode,
-    )
-  }
+  // Set once server-side stock revalidation has passed. A throw before then
+  // is treated exactly like unverified stock (503), never as a generic 500.
+  let inventoryVerified = false
 
   try {
+    // Fail-safe: never create a Square Payment Link when stock cannot be verified.
+    const inventoryCheck = await revalidateInventory({
+      items: items.map((item) => ({ id: item?.id, quantity: item?.quantity })),
+      braceletBuilds: Array.isArray(braceletBuilds) ? braceletBuilds : [],
+    })
+    if (!inventoryCheck.createdPaymentLinkAllowed) {
+      const inventoryCode = inventoryCheck.validation.reason || 'inventory_unverified'
+      return respond(
+        503,
+        {
+          error: inventoryCheck.validation.message || 'Live inventory is temporarily unavailable. Please try again shortly.',
+          code: inventoryCode,
+          unavailableItems: inventoryCheck.validation.unavailableItems ?? [],
+        },
+        STAGE.INVENTORY,
+        inventoryCode,
+      )
+    }
+    inventoryVerified = true
+
     const order = {
       location_id: locationId,
       line_items: lineItems,
@@ -333,6 +346,19 @@ export default async function handler(req, res) {
 
     return respond(200, { checkoutUrl }, STAGE.CREATED)
   } catch (error) {
+    if (!inventoryVerified) {
+      console.error('create-checkout: inventory revalidation threw; refusing to create a Payment Link:', error)
+      return respond(
+        503,
+        {
+          error: 'Live inventory is temporarily unavailable. Please try again shortly.',
+          code: 'inventory_unverified',
+          unavailableItems: [],
+        },
+        STAGE.INVENTORY,
+        'exception',
+      )
+    }
     console.error('create-checkout unexpected error:', error)
     return respond(500, { error: 'Failed to create checkout' }, STAGE.UNEXPECTED, 'exception')
   }
