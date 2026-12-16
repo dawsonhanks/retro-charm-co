@@ -7,7 +7,7 @@ import { CartItemQuantityControls, RemoveCartItemButton } from '../components/Re
 import { useCart } from '../context/CartContext.jsx'
 import { FLAT_RATE_SHIPPING, getCustomerFacingFulfillmentCopy, SHIPPING_LINE_ITEM_NAME } from '../data/shipping'
 import { createCheckoutSession } from '../utils/checkoutApi'
-import { hashCartItems } from '../utils/idempotency'
+import { createCheckoutIdempotencyKeyFactory } from '../utils/idempotency'
 import { CustomerProofNearCta } from '../components/CustomerProof'
 import { TrustPanel } from '../components/TrustPanel'
 import { PolicyLinks } from '../components/PolicyLinks'
@@ -26,6 +26,9 @@ export default function Cart() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [unavailableItems, setUnavailableItems] = useState([])
+  // Per-mount key factory: retries of an unchanged cart reuse one Square
+  // idempotency key, but no two sessions/shoppers ever share one.
+  const [getIdempotencyKey] = useState(() => createCheckoutIdempotencyKeyFactory())
   // Flat-rate shipping is charged once per order, not per bracelet build.
   const orderTotal = cartTotal + FLAT_RATE_SHIPPING
   const fulfillmentCopy = getCustomerFacingFulfillmentCopy()
@@ -73,7 +76,7 @@ export default function Cart() {
 
       const data = await createCheckoutSession({
         items: items.map(({ id, name, price, quantity }) => ({ id, name, price, quantity })),
-        idempotencyKey: hashCartItems(items),
+        idempotencyKey: getIdempotencyKey(items, braceletBuilds),
         braceletBuilds,
       })
 
