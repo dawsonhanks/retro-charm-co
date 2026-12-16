@@ -63,9 +63,15 @@ export default function Cart() {
       setMainCheckoutVisible(false)
       return undefined
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      setMainCheckoutVisible(entry.isIntersecting)
-    })
+    // Count the main button as visible only when all of it sits above the
+    // strip the sticky bar covers (~96px), so a sliver peeking in at the
+    // bottom of the screen doesn't hide the bar and leave no usable button.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setMainCheckoutVisible(entry.isIntersecting && entry.intersectionRatio >= 0.99)
+      },
+      { rootMargin: '0px 0px -96px 0px', threshold: [0, 1] },
+    )
     observer.observe(button)
     return () => observer.disconnect()
   }, [hasItems])
