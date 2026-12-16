@@ -108,7 +108,13 @@ export default function Create() {
   const { favoriteIds, isFavorite, toggleFavorite } = useCharmFavorites()
   const inventory = useInventory()
   const inventoryMap = inventory.map
-  const inventoryStatus = inventory.verified ? inventory.status : 'unavailable'
+  // While this page load's live request is in flight, every add button stays locked and
+  // reads "Checking stock…". A saved copy (if any) only sets each card's look.
+  const stockChecking = inventory.loading
+  const inventoryStatus =
+    inventory.displayStatus === 'ready' || inventory.displayStatus === 'mock'
+      ? inventory.displayStatus
+      : 'unavailable'
 
   const charmCapacity = selectedSize != null ? linkOrder.length : null
   const braceletFull = selectedSize != null && !linkOrder.some((link) => link.type === 'plain')
@@ -122,6 +128,7 @@ export default function Create() {
   }
 
   function isNonPurchasable(charm) {
+    if (!inventory.verified) return true
     return isCharmOutOfStock(charm.name, charm.metal, inventoryMap, {
       status: inventoryStatus,
       productId: charm.id,
@@ -293,6 +300,10 @@ export default function Create() {
             onRetry={inventory.retry}
             retrying={inventory.retrying}
           />
+        ) : stockChecking ? (
+          <p className="mb-6 text-center text-sm text-jscolors-ink/60" role="status" aria-live="polite">
+            Checking stock…
+          </p>
         ) : null}
         {filtered.length === 0 ? (
           <div className="mx-auto max-w-xl rounded-2xl border-2 border-dashed border-jscolors-gold/40 bg-white/60 p-8 text-center">
@@ -316,8 +327,15 @@ export default function Create() {
           <div className="grid auto-rows-fr grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
             {filtered.map((charm) => {
               const stockState = stockStateForCharm(charm)
-              const stockLabel = getStockStateLabel(stockState)
-              const nonPurchasable = stockState !== 'in_stock'
+              // Look: from the saved copy while checking (only a known sell-out dims a card).
+              const dimmed = stockChecking ? stockState === 'out_of_stock' : stockState !== 'in_stock'
+              const stockLabel = stockChecking
+                ? stockState === 'out_of_stock'
+                  ? getStockStateLabel(stockState)
+                  : null
+                : getStockStateLabel(stockState)
+              // Buttons: locked until the live result is verified.
+              const nonPurchasable = !inventory.verified || stockState !== 'in_stock'
               const favorited = isFavorite(charm.id)
               const braceletDisabled =
                 nonPurchasable ||
@@ -333,13 +351,13 @@ export default function Create() {
                   key={charm.id}
                   className={[
                     'retro-card relative flex h-full flex-col p-5',
-                    nonPurchasable ? 'opacity-60 grayscale' : 'retro-card-hover',
+                    dimmed ? 'opacity-60 grayscale' : 'retro-card-hover',
                   ].join(' ')}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <MetalBadge metal={charm.metal} />
-                      {NEW_CHARM_IDS.has(charm.id) && !nonPurchasable ? (
+                      {NEW_CHARM_IDS.has(charm.id) && !dimmed ? (
                         <span className="inline-flex rounded-full bg-jscolors-gold-warm px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
                           New
                         </span>
@@ -389,7 +407,9 @@ export default function Create() {
                       onClick={() => handleAddToBracelet(charm)}
                       disabled={braceletDisabled}
                       title={
-                        stockLabel
+                        stockChecking
+                          ? 'Checking stock…'
+                          : stockLabel
                           ? `${charm.name} — ${stockLabel}`
                           : braceletUnavailable
                             ? 'Choose a bracelet size in the builder first'
@@ -406,7 +426,9 @@ export default function Create() {
                             : 'border-jscolors-pink bg-white text-jscolors-ink hover:bg-jscolors-pink/10',
                       ].join(' ')}
                     >
-                      {stockLabel
+                      {stockChecking
+                        ? 'Checking stock…'
+                        : stockLabel
                         ? stockLabel
                         : braceletAddedIds.has(charm.id)
                           ? 'On Bracelet ✓'
@@ -420,7 +442,13 @@ export default function Create() {
                       type="button"
                       onClick={() => handleAddToCart(charm)}
                       disabled={cartDisabled}
-                      title={stockLabel ? `${charm.name} — ${stockLabel}` : undefined}
+                      title={
+                        stockChecking
+                          ? 'Checking stock…'
+                          : stockLabel
+                            ? `${charm.name} — ${stockLabel}`
+                            : undefined
+                      }
                       className={[
                         'w-full rounded-full border-2 px-4 py-2.5 text-sm font-semibold transition',
                         addedIds.has(charm.id)
@@ -430,7 +458,13 @@ export default function Create() {
                             : 'border-jscolors-cta bg-jscolors-cta text-jscolors-cream hover:border-jscolors-cta-hover hover:bg-jscolors-cta-hover',
                       ].join(' ')}
                     >
-                      {stockLabel ? stockLabel : addedIds.has(charm.id) ? 'Added ✓' : 'Add to Cart'}
+                      {stockChecking
+                        ? 'Checking stock…'
+                        : stockLabel
+                          ? stockLabel
+                          : addedIds.has(charm.id)
+                            ? 'Added ✓'
+                            : 'Add to Cart'}
                     </button>
                   </div>
                 </article>

@@ -116,7 +116,13 @@ export function CharmBuilder({
   const addToastKeyRef = useRef(0)
   const inventory = useInventory()
   const inventoryMap = inventory.map
-  const inventoryStatus = inventory.verified ? inventory.status : 'unavailable'
+  // Display status: a saved copy may set each charm's look while the first live request runs.
+  // Picking and Add to Cart stay locked until this page load's live result is verified.
+  const stockChecking = inventory.loading
+  const inventoryStatus =
+    inventory.displayStatus === 'ready' || inventory.displayStatus === 'mock'
+      ? inventory.displayStatus
+      : 'unavailable'
   const [cartStockError, setCartStockError] = useState(null)
   const { favoriteIds, isFavorite, toggleFavorite } = useCharmFavorites()
   const isControlled = controlledLinkOrder !== undefined && onLinkOrderChange !== undefined
@@ -172,19 +178,30 @@ export function CharmBuilder({
   }, [pickerFilter, searchQuery, showOutOfStock, inventoryMap, inventoryStatus, favoriteIds])
 
   function isNonPurchasable(charm) {
+    if (!inventory.verified) return true
     return isCharmOutOfStock(charm.name, charm.metal, inventoryMap, {
       status: inventoryStatus,
       productId: charm.id,
     })
   }
 
+  function stockStateForCharm(charm) {
+    return getCharmStockState(charm.name, charm.metal, inventoryMap, {
+      status: inventoryStatus,
+      productId: charm.id,
+    })
+  }
+
+  /** Picker tile look: while checking, only a known sell-out (from a saved copy) is dimmed. */
+  function looksOutOfStock(charm) {
+    if (stockChecking) return stockStateForCharm(charm) === 'out_of_stock'
+    return isNonPurchasable(charm)
+  }
+
   function stockLabelForCharm(charm) {
-    return getStockStateLabel(
-      getCharmStockState(charm.name, charm.metal, inventoryMap, {
-        status: inventoryStatus,
-        productId: charm.id,
-      }),
-    )
+    const state = stockStateForCharm(charm)
+    if (stockChecking && state !== 'out_of_stock') return null
+    return getStockStateLabel(state)
   }
 
   function clearCatalogFilters() {
@@ -939,6 +956,10 @@ export function CharmBuilder({
                 onRetry={inventory.retry}
                 retrying={inventory.retrying}
               />
+            ) : stockChecking ? (
+              <p className="text-center text-sm text-jscolors-ink/60" role="status" aria-live="polite">
+                Checking stock…
+              </p>
             ) : null}
             {cartStockError ? (
               <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
@@ -1006,7 +1027,7 @@ export function CharmBuilder({
                 maxReached={braceletFull || inventory.purchasesBlocked}
                 onBraceletCounts={onBraceletCounts}
                 justAddedId={justAddedId}
-                isOutOfStock={isNonPurchasable}
+                isOutOfStock={looksOutOfStock}
                 getStockLabel={stockLabelForCharm}
                 isFavorite={isFavorite}
                 onToggleFavorite={toggleFavorite}
@@ -1029,7 +1050,7 @@ export function CharmBuilder({
             disabled={inventory.purchasesBlocked || selectedSize == null}
             className="rounded-full bg-jscolors-cta px-6 py-3 text-sm font-semibold text-jscolors-cream shadow hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Add to Cart →
+            {stockChecking ? 'Checking stock…' : 'Add to Cart →'}
           </button>
         </div>
 
@@ -1069,7 +1090,7 @@ export function CharmBuilder({
               disabled={inventory.purchasesBlocked || selectedSize == null}
               className="shrink-0 rounded-full bg-jscolors-cta px-4 py-2.5 text-xs font-semibold text-jscolors-cream shadow hover:bg-jscolors-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-jscolors-gold disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
             >
-              Add to Cart
+              {stockChecking ? 'Checking stock…' : 'Add to Cart'}
             </button>
           </div>
         </div>

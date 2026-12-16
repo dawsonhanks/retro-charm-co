@@ -38,7 +38,9 @@ export function BestSellers() {
     [inventory.map, inventoryStatus, inventory.purchasesBlocked],
   )
 
-  const stockLookupBlocked = inventory.purchasesBlocked
+  // "Availability unavailable" only after a real failure/timeout; while the first live
+  // request is running the cards show "Checking stock…" (still not purchasable).
+  const stockLookupBlocked = inventory.purchasesBlocked && !inventory.loading
 
   async function handleAddToCart(bundleId) {
     if (addLockRef.current || addingId) return
@@ -259,7 +261,13 @@ function BundleCard({
             disabled={disabled}
             className={`mt-5 w-full rounded-full bg-jscolors-cta px-4 py-3 text-sm font-semibold text-jscolors-cream transition hover:bg-jscolors-cta-hover disabled:cursor-not-allowed disabled:opacity-60${holidayCta('subtle')}`}
           >
-            {adding ? 'Adding…' : !inventoryReady ? 'Checking stock…' : 'Add to Cart'}
+            {adding
+              ? 'Adding…'
+              : !inventoryReady
+                ? stockLookupBlocked
+                  ? 'Availability unavailable'
+                  : 'Checking stock…'
+                : 'Add to Cart'}
           </button>
         )}
 

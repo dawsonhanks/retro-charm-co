@@ -55,7 +55,11 @@ const builderSrc = readFileSync(new URL('../src/components/CharmBuilder.jsx', im
 assert(builderSrc.includes('persistSavedBuild'), 'builder writes saved builds')
 assert(builderSrc.includes('opacity-100'), 'mobile remove control visible')
 assert(builderSrc.indexOf('Add charms') < builderSrc.indexOf('Add to Cart →'), 'picker appears before desktop Add to Cart CTA')
-assert(builderSrc.includes('Add to Cart\n            </button>'), 'sticky bar includes Add to Cart')
+assert(
+  builderSrc.includes('Add to Cart\n            </button>') ||
+    builderSrc.includes("'Add to Cart'}\n            </button>"),
+  'sticky bar includes Add to Cart',
+)
 pass('builder-conversion-layout')
 
 const drawerSrc = readFileSync(new URL('../src/components/CartDrawer.jsx', import.meta.url), 'utf8')
