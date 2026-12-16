@@ -64,6 +64,31 @@ UTM parameters (`utm_source`, `utm_campaign`, etc.) are captured on first landin
 
 Automatic **pageviews** for every route still come from Vercel Analytics pageview tracking.
 
+## Checkout attempts (Supabase `checkout_attempts`)
+
+Vercel custom events are not retained on the Hobby plan, so every checkout
+attempt is also written as one anonymous row to the `checkout_attempts` table
+(migration `supabase/migrations/20261215000000_checkout_attempts.sql`; apply it
+before deploying, or rows are silently skipped).
+
+- `api/create-checkout.js` writes a row for every request: `created` (ok), or the
+  failure stage — `request_invalid`, `config`, `inventory`, `square`,
+  `session_record`, `unexpected` — with a short machine `error_code`.
+- `src/pages/Cart.jsx` reports browser-side inventory failures (before the API is
+  called) through `POST /api/log-checkout-attempt` as `client_inventory`.
+- Columns: `id`, `created_at`, `stage`, `ok`, `error_code`, `item_count`,
+  `is_mobile`. No personal data.
+- Logging is best-effort: errors are swallowed and the insert is abandoned after
+  800 ms, so it never blocks checkout.
+
+Example: failures by stage over the last 7 days
+
+```sql
+select stage, error_code, count(*) from checkout_attempts
+where created_at > now() - interval '7 days' and not ok
+group by 1, 2 order by 3 desc;
+```
+
 ## Purchase tracking — important
 
 The order confirmation page **does not** fire `purchase_completed`.

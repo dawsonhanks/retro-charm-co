@@ -22,6 +22,8 @@ import { __setPurchaseTrackerForTests } from '../api/_lib/trackPurchase.js'
 import { charms, isFillerCharm } from '../src/data/charms.js'
 import webhookHandler from '../api/square-webhook.js'
 import createCheckoutHandler from '../api/create-checkout.js'
+import logCheckoutAttemptHandler from '../api/log-checkout-attempt.js'
+import { logCheckoutAttempt } from '../api/_lib/checkoutAttempts.js'
 
 /** Real, non-filler catalog items — fillers must never be decremented (see B4b). */
 const realCharms = charms.filter((c) => !isFillerCharm(c))
@@ -94,6 +96,7 @@ function createFakeSupabase() {
     purchase_inventory_decrements: [],
     orders: [],
     order_items: [],
+    checkout_attempts: [],
   }
   /** Successful RPC calls, for exact-count assertions. */
   const inventoryDecrementCalls = []
@@ -448,6 +451,9 @@ function makeRes() {
     },
     json(data) {
       this.body = data
+      return this
+    },
+    end() {
       return this
     },
   }
@@ -1214,6 +1220,182 @@ function sleep(ms) {
   assert(trackCalls.length === 1, 'still at most one purchase_completed after convergence')
   assert(purchaseRow(paymentId).completed_at != null, 'purchase state reaches completed')
   pass('concurrent-identical-requests-converge-to-one-of-everything')
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// PART C — checkout_attempts logging (anonymous, best-effort, never blocking)
+// ═══════════════════════════════════════════════════════════════════════
+
+const CHECKOUT_ATTEMPT_COLUMNS = ['error_code', 'is_mobile', 'item_count', 'ok', 'stage']
+const attemptRows = () => fakeSupabase.tables.checkout_attempts
+const lastAttempt = () => attemptRows().at(-1)
+const okSquareLink = () => ({
+  ok: true,
+  json: async () => ({ payment_link: { id: 'link_c', order_id: nextId('order'), url: 'https://square.link/u/c' } }),
+})
+async function runCheckout(body) {
+  const res = makeRes()
+  await createCheckoutHandler({ method: 'POST', body }, res)
+  return res
+}
+
+// C1. Successful checkout writes one ok row with only anonymous columns
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  squareLinkFetchHandler = async () => okSquareLink()
+  const res = await runCheckout({
+    items: [{ id: charms[0].id, quantity: 2 }, { id: charms[1].id, quantity: 1 }],
+    idempotencyKey: 'cart-attempt-ok',
+    isMobile: true,
+    email: 'pii-should-never-leak@example.com',
+  })
+  assert(res.statusCode === 200 && res.body.checkoutUrl, 'checkout succeeds')
+  assert(attemptRows().length === 1, 'exactly one checkout_attempts row')
+  const row = lastAttempt()
+  assert(row.stage === 'created' && row.ok === true && row.error_code === null, 'row records a created, ok attempt')
+  assert(row.item_count === 3 && row.is_mobile === true, 'row records item count and phone flag')
+  assert(JSON.stringify(Object.keys(row).sort()) === JSON.stringify(CHECKOUT_ATTEMPT_COLUMNS), `row has only anonymous columns, got ${Object.keys(row)}`)
+  assert(!JSON.stringify(row).includes('example.com'), 'no personal data in the row')
+  pass('checkout-attempt-logged-on-success')
+}
+
+// C2. Square error logs Square's error code, not its free-text detail
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  squareLinkFetchHandler = async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ errors: [{ code: 'INVALID_REQUEST_ERROR', detail: 'detail mentioning buyer@example.com' }] }),
+  })
+  const res = await runCheckout({ items: [{ id: charms[0].id, quantity: 1 }], idempotencyKey: 'cart-attempt-sq' })
+  assert(res.statusCode === 400, 'Square error is passed through')
+  const row = lastAttempt()
+  assert(row.stage === 'square' && row.ok === false && row.error_code === 'INVALID_REQUEST_ERROR', `square failure logged, got ${JSON.stringify(row)}`)
+  assert(row.is_mobile === null, 'phone flag is null when the client did not send one')
+  assert(!JSON.stringify(attemptRows()).includes('example.com'), 'Square detail text never stored')
+  pass('checkout-attempt-logged-on-square-error')
+}
+
+// C3. checkout_sessions write failure is logged as session_record
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  squareLinkFetchHandler = async () => okSquareLink()
+  fakeSupabase.setFailure('checkout_sessions.upsert', 'error')
+  const res = await runCheckout({ items: [{ id: charms[0].id, quantity: 1 }], idempotencyKey: 'cart-attempt-sess' })
+  assert(res.statusCode === 503 && !res.body.checkoutUrl, 'still fails closed')
+  const row = lastAttempt()
+  assert(row.stage === 'session_record' && row.ok === false && row.error_code === 'write_failed', `session failure logged, got ${JSON.stringify(row)}`)
+  pass('checkout-attempt-logged-on-session-write-failure')
+}
+
+// C4. Server-side inventory that cannot be verified is logged as inventory
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  let squareCalled = false
+  squareLinkFetchHandler = async () => {
+    squareCalled = true
+    return okSquareLink()
+  }
+  const savedUrl = process.env.VITE_SUPABASE_URL
+  delete process.env.VITE_SUPABASE_URL
+  try {
+    const res = await runCheckout({ items: [{ id: charms[0].id, quantity: 1 }], idempotencyKey: 'cart-attempt-inv' })
+    assert(res.statusCode === 503 && !squareCalled, `inventory outage blocks checkout, got ${res.statusCode}`)
+    const row = lastAttempt()
+    assert(row.stage === 'inventory' && row.ok === false && row.error_code === res.body.code, `inventory failure logged, got ${JSON.stringify(row)}`)
+  } finally {
+    process.env.VITE_SUPABASE_URL = savedUrl
+  }
+  pass('checkout-attempt-logged-on-inventory-unverified')
+}
+
+// C5. Rejected request bodies are logged too
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  const res = await runCheckout({ items: [{ id: 'not-a-real-item', quantity: 1 }] })
+  assert(res.statusCode === 400, 'unknown item rejected')
+  assert(lastAttempt().stage === 'request_invalid' && lastAttempt().error_code === 'unknown_item', 'invalid request logged')
+  pass('checkout-attempt-logged-on-invalid-request')
+}
+
+// C6. A failing or throwing insert never affects checkout
+for (const mode of ['error', 'throw']) {
+  freshTestSetup()
+  resetFakeSupabase()
+  squareLinkFetchHandler = async () => okSquareLink()
+  fakeSupabase.setFailure('checkout_attempts.insert', mode)
+  const res = await runCheckout({ items: [{ id: charms[0].id, quantity: 1 }], idempotencyKey: `cart-attempt-${mode}` })
+  assert(res.statusCode === 200 && res.body.checkoutUrl, `checkout succeeds when the log insert ${mode}s`)
+  assert(attemptRows().length === 0, 'no row written')
+  pass(`checkout-unaffected-when-log-insert-${mode}s`)
+}
+
+// C7. A hanging insert is abandoned after the time cap
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  const hangingClient = {
+    from(table) {
+      if (table === 'checkout_attempts') return { insert: () => new Promise(() => {}) }
+      return fakeSupabase.from(table)
+    },
+    rpc: (...args) => fakeSupabase.rpc(...args),
+  }
+  __setWebhookStoreClientForTests(hangingClient)
+  try {
+    const started = Date.now()
+    await logCheckoutAttempt({ stage: 'created', ok: true }, { timeoutMs: 50 })
+    assert(Date.now() - started < 500, 'logCheckoutAttempt returns after its time cap')
+
+    squareLinkFetchHandler = async () => okSquareLink()
+    const checkoutStarted = Date.now()
+    const res = await runCheckout({ items: [{ id: charms[0].id, quantity: 1 }], idempotencyKey: 'cart-attempt-hang' })
+    const elapsed = Date.now() - checkoutStarted
+    assert(res.statusCode === 200 && res.body.checkoutUrl, 'checkout succeeds with a hanging log insert')
+    assert(elapsed < 2000, `checkout is not held up past the cap, took ${elapsed}ms`)
+  } finally {
+    __setWebhookStoreClientForTests(fakeSupabase)
+  }
+  pass('checkout-unaffected-when-log-insert-hangs')
+}
+
+// C8. /api/log-checkout-attempt only ever records a client_inventory failure
+{
+  freshTestSetup()
+  resetFakeSupabase()
+  const res = makeRes()
+  await logCheckoutAttemptHandler(
+    {
+      method: 'POST',
+      body: { stage: 'created', ok: true, errorCode: 'out_of_stock', itemCount: 4, isMobile: false, email: 'pii@example.com' },
+    },
+    res,
+  )
+  assert(res.statusCode === 204, 'endpoint answers 204')
+  const row = lastAttempt()
+  assert(row.stage === 'client_inventory' && row.ok === false, 'stage and ok cannot be set by the client')
+  assert(row.error_code === 'out_of_stock' && row.item_count === 4 && row.is_mobile === false, 'sanitized fields stored')
+  assert(JSON.stringify(Object.keys(row).sort()) === JSON.stringify(CHECKOUT_ATTEMPT_COLUMNS), 'only anonymous columns stored')
+
+  const res2 = makeRes()
+  await logCheckoutAttemptHandler({ method: 'POST', body: JSON.stringify({ errorCode: 'buyer@example.com', itemCount: -5 }) }, res2)
+  assert(res2.statusCode === 204, 'string body accepted')
+  assert(lastAttempt().error_code === 'other' && lastAttempt().item_count === null, 'free-text code and bad count are scrubbed')
+
+  fakeSupabase.setFailure('checkout_attempts.insert', 'throw')
+  const res3 = makeRes()
+  await logCheckoutAttemptHandler({ method: 'POST', body: {} }, res3)
+  assert(res3.statusCode === 204, 'endpoint still answers 204 when the insert throws')
+
+  const res4 = makeRes()
+  await logCheckoutAttemptHandler({ method: 'GET' }, res4)
+  assert(res4.statusCode === 405, 'non-POST rejected')
+  pass('log-checkout-attempt-endpoint-sanitizes-and-never-fails')
 }
 
 restoreConsole()

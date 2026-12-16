@@ -4,6 +4,7 @@ import { ACCESSORY_PRODUCTS } from '../src/data/sellableProducts.js'
 import { FLAT_RATE_SHIPPING, SHIPPING_LINE_ITEM_NAME } from '../src/data/shipping.js'
 import { recordCheckoutSession } from './_lib/webhookStore.js'
 import { revalidateCheckoutInventory } from './_lib/revalidateCheckoutInventory.js'
+import { CHECKOUT_ATTEMPT_STAGE as STAGE, countCartItems, logCheckoutAttempt } from './_lib/checkoutAttempts.js'
 
 /**
  * Stamped on every order this endpoint creates. The webhook uses this
@@ -123,22 +124,31 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  // Every response below records one anonymous checkout_attempts row first.
+  // logCheckoutAttempt never throws and is time-capped, so it cannot block checkout.
+  const itemCount = countCartItems(req.body?.items)
+  const isMobile = req.body?.isMobile
+  async function respond(status, body, stage, errorCode = null) {
+    await logCheckoutAttempt({ stage, ok: stage === STAGE.CREATED, errorCode, itemCount, isMobile })
+    return res.status(status).json(body)
+  }
+
   const accessToken = process.env.SQUARE_ACCESS_TOKEN
   const locationId = process.env.SQUARE_LOCATION_ID
   const siteUrl = process.env.VITE_SITE_URL
 
   if (!accessToken || !locationId) {
-    return res.status(500).json({ error: 'Square is not configured' })
+    return respond(500, { error: 'Square is not configured' }, STAGE.CONFIG, 'square_not_configured')
   }
 
   if (!siteUrl) {
-    return res.status(500).json({ error: 'Site URL is not configured' })
+    return respond(500, { error: 'Site URL is not configured' }, STAGE.CONFIG, 'site_url_not_configured')
   }
 
   const { items, idempotencyKey, braceletBuilds } = req.body ?? {}
 
   if (!Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ error: 'Cart items are required' })
+    return respond(400, { error: 'Cart items are required' }, STAGE.REQUEST_INVALID, 'no_items')
   }
 
   const lineItems = []
@@ -149,11 +159,16 @@ export default async function handler(req, res) {
     const canonical = typeof id === 'string' ? CANONICAL_ITEMS.get(id) : undefined
 
     if (!canonical) {
-      return res.status(400).json({ error: 'One of the items in your cart is not recognized. Please refresh and try again.' })
+      return respond(
+        400,
+        { error: 'One of the items in your cart is not recognized. Please refresh and try again.' },
+        STAGE.REQUEST_INVALID,
+        'unknown_item',
+      )
     }
 
     if (!Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY_PER_LINE_ITEM) {
-      return res.status(400).json({ error: 'Each item must include a valid quantity' })
+      return respond(400, { error: 'Each item must include a valid quantity' }, STAGE.REQUEST_INVALID, 'invalid_quantity')
     }
 
     // Name and price always come from our own catalog, never from the request body.
@@ -171,7 +186,7 @@ export default async function handler(req, res) {
   const shippingAmountCents = Math.round(Number(FLAT_RATE_SHIPPING) * 100)
   if (!Number.isInteger(shippingAmountCents) || shippingAmountCents <= 0) {
     console.error('Invalid FLAT_RATE_SHIPPING config:', FLAT_RATE_SHIPPING)
-    return res.status(500).json({ error: 'Shipping is misconfigured' })
+    return respond(500, { error: 'Shipping is misconfigured' }, STAGE.CONFIG, 'shipping_misconfigured')
   }
 
   // Do NOT add shipping as a line_item — that shows as a product and still leaves
@@ -211,11 +226,17 @@ export default async function handler(req, res) {
     braceletBuilds: Array.isArray(braceletBuilds) ? braceletBuilds : [],
   })
   if (!inventoryCheck.createdPaymentLinkAllowed) {
-    return res.status(503).json({
-      error: inventoryCheck.validation.message || 'Live inventory is temporarily unavailable. Please try again shortly.',
-      code: inventoryCheck.validation.reason || 'inventory_unverified',
-      unavailableItems: inventoryCheck.validation.unavailableItems ?? [],
-    })
+    const inventoryCode = inventoryCheck.validation.reason || 'inventory_unverified'
+    return respond(
+      503,
+      {
+        error: inventoryCheck.validation.message || 'Live inventory is temporarily unavailable. Please try again shortly.',
+        code: inventoryCode,
+        unavailableItems: inventoryCheck.validation.unavailableItems ?? [],
+      },
+      STAGE.INVENTORY,
+      inventoryCode,
+    )
   }
 
   try {
@@ -266,13 +287,19 @@ export default async function handler(req, res) {
     if (!squareRes.ok) {
       console.error('Square payment-links error:', data)
       const message = data.errors?.[0]?.detail || data.errors?.[0]?.code || 'Failed to create checkout'
-      return res.status(squareRes.status).json({ error: message })
+      // Log Square's machine error code only — never its free-text detail.
+      return respond(
+        squareRes.status,
+        { error: message },
+        STAGE.SQUARE,
+        data.errors?.[0]?.code || `http_${squareRes.status}`,
+      )
     }
 
     const checkoutUrl = data.payment_link?.url || data.payment_link?.long_url
 
     if (!checkoutUrl) {
-      return res.status(500).json({ error: 'No checkout URL returned from Square' })
+      return respond(500, { error: 'No checkout URL returned from Square' }, STAGE.SQUARE, 'no_checkout_url')
     }
 
     // Durable website-order correlation record — the webhook's
@@ -288,7 +315,7 @@ export default async function handler(req, res) {
     const squareOrderId = data.payment_link?.order_id
     if (!squareOrderId) {
       console.error('create-checkout: Square did not return payment_link.order_id; refusing to hand out an uncorrelated checkout URL')
-      return res.status(503).json({ error: 'Checkout could not be completed. Please try again.' })
+      return respond(503, { error: 'Checkout could not be completed. Please try again.' }, STAGE.SQUARE, 'missing_order_id')
     }
 
     const sessionResult = await recordCheckoutSession(squareOrderId, safeIdempotencyKey)
@@ -296,12 +323,17 @@ export default async function handler(req, res) {
       console.error('create-checkout: failed to durably record checkout session; refusing to hand out an uncorrelated checkout URL', {
         reason: sessionResult.reason ?? 'unknown',
       })
-      return res.status(503).json({ error: 'Checkout could not be completed. Please try again.' })
+      return respond(
+        503,
+        { error: 'Checkout could not be completed. Please try again.' },
+        STAGE.SESSION_RECORD,
+        sessionResult.reason ?? 'unknown',
+      )
     }
 
-    return res.status(200).json({ checkoutUrl })
+    return respond(200, { checkoutUrl }, STAGE.CREATED)
   } catch (error) {
     console.error('create-checkout unexpected error:', error)
-    return res.status(500).json({ error: 'Failed to create checkout' })
+    return respond(500, { error: 'Failed to create checkout' }, STAGE.UNEXPECTED, 'exception')
   }
 }

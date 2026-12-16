@@ -6,7 +6,7 @@ import { BraceletBuildsPreview } from '../components/BraceletBuildsPreview'
 import { CartItemQuantityControls, RemoveCartItemButton } from '../components/RemoveCartItemButton'
 import { useCart } from '../context/CartContext.jsx'
 import { FLAT_RATE_SHIPPING, getCustomerFacingFulfillmentCopy, SHIPPING_LINE_ITEM_NAME } from '../data/shipping'
-import { createCheckoutSession } from '../utils/checkoutApi'
+import { createCheckoutSession, isMobileViewport, logClientCheckoutFailure } from '../utils/checkoutApi'
 import { createCheckoutIdempotencyKeyFactory } from '../utils/idempotency'
 import { CustomerProofNearCta } from '../components/CustomerProof'
 import { TrustPanel } from '../components/TrustPanel'
@@ -81,9 +81,17 @@ export default function Cart() {
     setError(null)
     setUnavailableItems([])
 
+    const itemCount = items.reduce((sum, item) => sum + (item.quantity ?? 1), 0)
+    // Failures after this flips are logged server-side by /api/create-checkout.
+    let reachedCheckoutApi = false
+
     try {
       const inventoryResult = await getInventory()
       if (!isInventoryAuthoritative(inventoryResult)) {
+        logClientCheckoutFailure({
+          errorCode: inventoryResult.reason ?? inventoryResult.status ?? 'inventory_unverified',
+          itemCount,
+        })
         setError(inventoryResult.message ?? INVENTORY_OUTAGE_MESSAGE)
         setLoading(false)
         return
@@ -95,6 +103,7 @@ export default function Cart() {
         inventoryResult,
       })
       if (!validation.ok) {
+        logClientCheckoutFailure({ errorCode: validation.reason ?? 'inventory_unverified', itemCount })
         setError(validation.message ?? INVENTORY_OUTAGE_MESSAGE)
         setUnavailableItems(validation.unavailableItems ?? [])
         // Reveal the per-item list so the blocked items' labels are visible.
@@ -103,20 +112,23 @@ export default function Cart() {
         return
       }
 
+      reachedCheckoutApi = true
       const data = await createCheckoutSession({
         items: items.map(({ id, name, price, quantity }) => ({ id, name, price, quantity })),
         idempotencyKey: getIdempotencyKey(items, braceletBuilds),
         braceletBuilds,
+        isMobile: isMobileViewport(),
       })
 
       trackCheckoutStarted({
-        itemCount: items.reduce((sum, item) => sum + (item.quantity ?? 1), 0),
+        itemCount,
         cartValue: orderTotal,
         shipping: FLAT_RATE_SHIPPING,
       })
 
       window.location.href = data.checkoutUrl
     } catch (err) {
+      if (!reachedCheckoutApi) logClientCheckoutFailure({ errorCode: 'client_exception', itemCount })
       setError(err.message || 'Checkout failed. Please try again.')
       setLoading(false)
     }
